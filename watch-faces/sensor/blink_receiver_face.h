@@ -71,7 +71,6 @@
  *
  *   TIMESET (1)      Set the watch's local time.
  *   DATESET (2)      Set the watch's local date.
- *   HEARTBEAT (3)    Synchronize the watch clock to the received signal.
  *   LATITUDE (4)     Store the latitude in the watch's location record.
  *   LONGITUDE (5)    Store the longitude in the watch's location record.
  *   SET_ZONE (6)     Select and persist a Movement timezone.
@@ -119,7 +118,7 @@
 #define MAX_PACKAGE_COUNT 8
 
 // Packet command identifiers.
-// Header 0 shall be unused, as receiving 0x00000000 is likely a transmission fail and should not be a valid packet with correct CRC
+// Header 0 shall be unused, as receiving 0x00000000 has correct CRC but is likely a transmission fail and should not be a valid packet 
 #define BLINK_RECEIVER_HEADER_TIMESET 1
 #define BLINK_RECEIVER_HEADER_DATESET 2
 #define BLINK_RECEIVER_HEADER_LATITUDE 4
