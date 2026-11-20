@@ -49,14 +49,16 @@ static int8_t triumph_sound[] = {
     0
 };
 
-#define BR_DEBUG 0
+#define BR_DEBUG 1
 
 size_t blink_receiver_debug_idx = 0;
 
-// Each data bit is sampled eight times. The first packet requests a following packet.
+// Each data bit is sampled eight times. Start bits are bright then dark.
+// The first packet requests a following packet.
 // Packets: 0xA3D8C03B, 0x132370A6.
 bool debug_sample_array[] = {
-1, 1, 1, 1, 1, 1, 1, 1, // start bit
+1, 1, 1, 1, 1, 1, 1, 1, // bright start bit
+0, 0, 0, 0, 0, 0, 0, 0, // dark start bit
 
 // 0xA3D8C03B
 1, 1, 1, 1, 1, 1, 1, 1, // 1 (A)
@@ -100,7 +102,8 @@ bool debug_sample_array[] = {
 1, 1, 1, 1, 1, 1, 1, 1,  // 1
 
 0, 0, 0, 0, 0, 0, 0, 0, // stop bit
-1, 1, 1, 1, 1, 1, 1, 1, // start bit
+1, 1, 1, 1, 1, 1, 1, 1, // bright start bit
+0, 0, 0, 0, 0, 0, 0, 0, // dark start bit
 
 // 0x132370A6
 0, 0, 0, 0, 0, 0, 0, 0, // 0 (1)
@@ -269,6 +272,17 @@ bool blink_receiver_summarize_samples(uint8_t samples_per_bit, bool *samples) {
 }
 
 /**
+ * @brief Summarizes a packed sample window.
+ */
+static bool blink_receiver_summarize_sample_bits(uint8_t samples_per_bit, uint64_t samples) {
+    uint8_t bright_sample_count = 0;
+    for (uint8_t i = 0; i < samples_per_bit; i++) {
+        bright_sample_count += (uint8_t)((samples >> i) & 1u);
+    }
+    return bright_sample_count >= (samples_per_bit / 2);
+}
+
+/**
  * @brief Read one sample
  * @param waiting_for_start true if currently searching for start bit. false if start bit was received and actual packet is transmitted.
  */
@@ -278,7 +292,24 @@ blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, blink_rec
     // here the actual readout of the sensor happens
     bool bright = blink_receiver_read_sensor() < state->light_level_border;
 
-    if (!waiting_for_start || state->samples_received > 0 || bright) {
+    if (waiting_for_start) {
+        //queue current sample
+        state->start_samples = (state->start_samples << 1) + (bright ? 1 : 0);
+        if (blink_receiver_summarize_sample_bits(state->samples_per_bit, state->start_samples >> state->samples_per_bit) 
+        && !blink_receiver_summarize_sample_bits(state->samples_per_bit, state->start_samples) 
+        && ((state->start_samples >> state->samples_per_bit) & 1)
+        && !((state->start_samples >> (state->samples_per_bit - 1)) & 1)) {
+            //start pattern received: the upper n bits in start_samples summarize to 1, 
+            //the lower bits summarize to 0, and there is a falling edge between the middle bits (n=samples_per_bit)
+            state->bits_received = 0;
+            state->packets[state->current_package] = 0;
+            for (int i = 0; i < BITS_PER_PACKAGE; i++) {
+                state->sample_history[i] = 0;
+            }
+            state->samples_received = 0;
+            next_mode = BLINK_RECEIVER_MODE_RECORD;
+        }
+    } else {
         //collect one sample
         state->samples[state->samples_received] = bright;
         state->samples_received++;
@@ -287,42 +318,28 @@ blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, blink_rec
             //enough samples received for a single bit
             state->samples_received = 0;
 
-            if (waiting_for_start) {
-                //waiting for start bit
-                if (blink_receiver_summarize_samples(state->samples_per_bit, state->samples)) {
-                    //enough bright samples detected: transmission of package has started
-                    state->bits_received = 0;
-                    state->packets[state->current_package] = 0;
-                    for (int i = 0; i <= BITS_PER_PACKAGE; i++) {
-                        state->sample_history[i] = 0;
-                    }
-                    state->sample_history[0] =
-                        blink_receiver_pack_samples(state->samples_per_bit, state->samples);
-                    next_mode = BLINK_RECEIVER_MODE_RECORD;
-                }
-            } else {
-                //start signal received: record the next packet (32 bit, 32*samples_per_bit samples)
-                state->sample_history[state->bits_received + 1] = blink_receiver_pack_samples(state->samples_per_bit, state->samples);
-                state->packets[state->current_package] = state->packets[state->current_package] << 1; 
-                if (blink_receiver_summarize_samples(state->samples_per_bit, state->samples)) {
-                    state->packets[state->current_package] += 1;
-                }
-                state->bits_received++;
+            //record 32 bit (= 32 * samples_per_bit samples)
+            state->sample_history[state->bits_received] = blink_receiver_pack_samples(state->samples_per_bit, state->samples);
+            state->packets[state->current_package] = state->packets[state->current_package] << 1; 
+            if (blink_receiver_summarize_samples(state->samples_per_bit, state->samples)) {
+                state->packets[state->current_package] += 1;
+            }
+            state->bits_received++;
 
-                if (state->bits_received == BITS_PER_PACKAGE) { 
-                    // 32bit package complete
-                    if (blink_receiver_process_packet(state, state->packets[state->current_package], subsecond)) {
-                        //another package is coming
-                        state->bits_received = 0;
-                        state->current_package++;
-                        next_mode = BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT;
-                    } else {
-                        //transmission complete
-                        movement_request_tick_frequency(state->idle_frequency);
-                        next_mode = BLINK_RECEIVER_MODE_IDLE;
-                    }
+            if (state->bits_received == BITS_PER_PACKAGE) { 
+                // 32bit package complete
+                if (blink_receiver_process_packet(state, state->packets[state->current_package], subsecond)) {
+                    //another package is coming
+                    state->bits_received = 0;
+                    state->current_package++;
+                    next_mode = BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT;
+                } else {
+                    //transmission complete
+                    movement_request_tick_frequency(state->idle_frequency);
+                    next_mode = BLINK_RECEIVER_MODE_IDLE;
                 }
             }
+            
         }
     }
     return next_mode;
@@ -519,22 +536,28 @@ static void blink_receiver_advance_setting(blink_receiver_state_t *state) {
  * @brief Displays the selected sample history.
  */
 static void blink_receiver_display_history(blink_receiver_state_t *state) {
-    char buf[11] = "          ";
-    uint8_t bit_index = state->samples_per_bit > 8
-        ? state->history_position / 2 : state->history_position;
-    uint8_t sample_start = state->samples_per_bit > 8 && state->history_position % 2 ? 8 : 0;
-    uint8_t visible_samples = state->samples_per_bit > sample_start
-        ? state->samples_per_bit - sample_start : 0;
-    if (visible_samples > 8) visible_samples = 8;
+    if(history_position == BITS_PER_PACKAGE) {
+        char outputString[9];
+        snprintf(outputString, 9, "%08x", state->start_samples);
+        watch_display_string(outputString, 2);
+    } else {
+        char buf[11] = "          ";
+        uint8_t bit_index = state->samples_per_bit > 8
+            ? state->history_position / 2 : state->history_position;
+        uint8_t sample_start = state->samples_per_bit > 8 && state->history_position % 2 ? 8 : 0;
+        uint8_t visible_samples = state->samples_per_bit > sample_start
+            ? state->samples_per_bit - sample_start : 0;
+        if (visible_samples > 8) visible_samples = 8;
 
-    snprintf(buf + 2, 3, "%2u", (unsigned)bit_index);
-    for (uint8_t i = 0; i < visible_samples; i++) {
-        uint8_t sample_index = sample_start + i;
-        uint8_t shift = state->samples_per_bit - sample_index - 1;
-        buf[i < 2 ? i : i + 2] = state->sample_history[bit_index] & (1u << shift) ? '1' : '0';
-    }
+        snprintf(buf + 2, 3, "%2u", (unsigned)bit_index);
+        for (uint8_t i = 0; i < visible_samples; i++) {
+            uint8_t sample_index = sample_start + i;
+            uint8_t shift = state->samples_per_bit - sample_index - 1;
+            buf[i < 2 ? i : i + 2] = state->sample_history[bit_index] & (1u << shift) ? '1' : '0';
+        }
 
-    watch_display_string(buf, 0);
+        watch_display_string(buf, 0);
+    }  
 }
 
 /**
@@ -579,7 +602,7 @@ void blink_receiver_face_setup(uint8_t watch_face_index, void ** context_ptr) {
         blink_receiver_state_t *state = (blink_receiver_state_t *) *context_ptr;
 
         state->samples = malloc(MAX_SAMPLES_PER_BIT * sizeof(*state->samples));
-        state->sample_history = malloc((BITS_PER_PACKAGE + 1) * sizeof(*state->sample_history));
+        state->sample_history = malloc(BITS_PER_PACKAGE * sizeof(*state->sample_history));
         state->packets = malloc(MAX_PACKAGE_COUNT * sizeof(uint32_t));
         state->light_level_border = DEFAULT_LIGHT_LEVEL_BORDER; 
         state->samples_per_bit = DEFAULT_SAMPLES_PER_BIT;
@@ -632,6 +655,7 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
                     // start listening
                     watch_buzzer_play_note(BUZZER_NOTE_E5, 100);
                     state->samples_received = 0;
+                    state->start_samples = 0;
                     state->current_package = 0;
                     state->mode = BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT;
                     watch_display_string("  START ", 2);

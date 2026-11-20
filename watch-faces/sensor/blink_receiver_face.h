@@ -38,10 +38,9 @@
  * TRANSMISSION
  *
  *   1. Press ALARM to listen. The receiver requests read_frequency sensor
- *      readings per second and waits for a bright start bit. Dark readings
- *      are ignored while it waits.
+ *      readings per second and waits for the start sequence (bright bit + dark bit).
  * 
- *   2. After detecting the start bit, the receiver collects 32 data bits,
+ *   2. After detecting the two-bit start sequence, the receiver collects 32 data bits,
  *      most-significant bit first. For each bit it takes n sensor readings, 
  *      making the readout more stable. After n readings, the watch decides 
  *      if a bright or dark bit has been received.
@@ -50,7 +49,8 @@
  * 
  *   3. After 32 bits, the checksum is verified, and the header is checked.
  *      If the multipacket bit is set in the header, the watch stays in receiving mode and
- *      waits for the next packet, which must again be indicated by a bright start bit. 
+ *      waits for the next packet, which must again begin with a bright-to-dark
+ *      start sequence.
  *      When a packet without the multipacket bit is received, the buffered packets, including this final
  *      packet, are executed in packet order. Processing stops on the first
  *      command error. The receiver plays a success tone if all commands pass,
@@ -190,6 +190,7 @@ typedef struct {
     uint8_t idle_frequency; // Display rate
     uint8_t samples_per_bit; // Samples per bit
 
+    uint64_t start_samples; // Rolling start-bit samples
     bool *samples; // Current bit samples
     uint32_t *packets; // Buffered packets
     uint8_t samples_received; // Samples collected
