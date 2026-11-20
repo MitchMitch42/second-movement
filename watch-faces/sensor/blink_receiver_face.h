@@ -76,6 +76,7 @@
  *   LONGITUDE (5)    Store the longitude in the watch's location record.
  *   SET_ZONE (6)     Select and persist a Movement timezone.
  *   TEST (7)         Dummy command for testing the checksum and command processing.
+ *   SET_LED (8)      Set the backlight color with 4-bit RGB values (0-15).
  *
  * Payload layouts are documented by the packet unions below. 
  * 
@@ -125,6 +126,7 @@
 #define BLINK_RECEIVER_HEADER_LONGITUDE 5
 #define BLINK_RECEIVER_HEADER_SET_ZONE 6
 #define BLINK_RECEIVER_HEADER_TEST 7
+#define BLINK_RECEIVER_HEADER_SET_LED 8
 
 // Receiver operating modes.
 typedef enum {
@@ -178,6 +180,14 @@ typedef union {
         uint32_t day : 5;
         uint32_t header : 5;
     } date; // Date command
+    struct {
+        uint32_t checksum : 8;
+        uint32_t unused : 7;
+        uint32_t blue : 4;
+        uint32_t green : 4;
+        uint32_t red : 4;
+        uint32_t header : 5;
+    } led; // LED color command
     uint32_t reg;
 } blink_receiver_packet_data_t;
 

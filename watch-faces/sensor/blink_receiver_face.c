@@ -306,6 +306,20 @@ static void blink_receiver_handle_command_location(uint32_t packet, bool is_lati
 }
 
 /**
+ * @brief Sets the LED color from a received RGB command.
+ */
+static void blink_receiver_handle_command_set_led(uint32_t packet) {
+    blink_receiver_packet_data_t led_packet = { .reg = packet };
+    movement_color_t color = {
+        .red = led_packet.led.red,
+        .green = led_packet.led.green,
+        .blue = led_packet.led.blue
+    };
+    movement_set_backlight_color(color);
+    movement_force_led_on();
+}
+
+/**
  * @brief Executes a received command.
  */
 bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t frequency, bool log) {
@@ -328,6 +342,9 @@ bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t 
                 watch_display_text(WATCH_POSITION_TOP_LEFT, "MZ"); // unknown zone
                 return false;
             }
+            break;
+        case BLINK_RECEIVER_HEADER_SET_LED:
+            blink_receiver_handle_command_set_led(packet);
             break;
         case BLINK_RECEIVER_HEADER_TEST:
             watch_display_text(WATCH_POSITION_TOP_LEFT, "XX"); // test header
@@ -593,6 +610,7 @@ static void blink_receiver_move_history(blink_receiver_state_t *state, int8_t di
 static void blink_receiver_go_to_reading_state(blink_receiver_state_t *state) {
     state->mode = BLINK_RECEIVER_MODE_DISPLAY_CURRENT_LIGHT;
     movement_request_tick_frequency(state->idle_frequency);
+    movement_force_led_off();
     watch_clear_display();
     watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "BLI", "BL");
 }
@@ -664,6 +682,7 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
                     watch_display_string("  START ", 2);
                     blink_receiver_debug_idx = 0;
                     movement_request_tick_frequency(state->read_frequency);
+                    movement_force_led_off();
                     break;
                 case BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT:
                 case BLINK_RECEIVER_MODE_RECORD:
