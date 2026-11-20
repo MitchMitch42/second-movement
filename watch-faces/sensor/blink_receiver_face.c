@@ -22,7 +22,9 @@
  * SOFTWARE.
  */
 
+#include <stdlib.h>
 #include <string.h>
+#include "adc.h"
 #include "blink_receiver_face.h"
 #include "watch.h"
 #include "filesystem.h"
@@ -188,7 +190,7 @@ bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t 
     blink_receiver_packet_data_t data = { .reg = packet };
     switch(data.header.type) {
         case BLINK_RECEIVER_HEADER_TIMESET:     
-            blink_receiver_handle_command_time(packet, subsecond, log);
+            blink_receiver_handle_command_time(packet, subsecond, frequency, log);
             break;
         case BLINK_RECEIVER_HEADER_DATESET:
             blink_receiver_handle_command_date(packet, log);
@@ -286,7 +288,7 @@ static bool blink_receiver_summarize_sample_bits(uint8_t samples_per_bit, uint64
  * @brief Read one sample
  * @param waiting_for_start true if currently searching for start bit. false if start bit was received and actual packet is transmitted.
  */
-blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, blink_receiver_state_t *state, uint16_t subsecond) {
+static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, blink_receiver_state_t *state, uint16_t subsecond) {
     blink_receiver_mode next_mode = waiting_for_start ? BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT : BLINK_RECEIVER_MODE_RECORD;
 
     // here the actual readout of the sensor happens
@@ -352,7 +354,7 @@ blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, blink_rec
 /**
  * @brief Sets the clock from a received time. Can synchronize to the timestamp when packet was received.  
  */
-void blink_receiver_handle_command_time(uint32_t packet, uint16_t subsecond, bool log)
+void blink_receiver_handle_command_time(uint32_t packet, uint16_t subsecond, uint8_t frequency, bool log)
 {
     blink_receiver_packet_data_t data = { .reg = packet };
     
@@ -378,11 +380,11 @@ void blink_receiver_handle_command_time(uint32_t packet, uint16_t subsecond, boo
         watch_display_text(WATCH_POSITION_BOTTOM, "      ");
         char outputString[4];
         snprintf(outputString, 3, "%02d", date_time.unit.hour);
-        watch_display_string(outputString2, 4);
+        watch_display_string(outputString, 4);
         snprintf(outputString, 3, "%02d", date_time.unit.minute);
-        watch_display_string(outputString2, 6);
+        watch_display_string(outputString, 6);
         snprintf(outputString, 3, "%02d", date_time.unit.second);
-        watch_display_string(outputString2, 8);
+        watch_display_string(outputString, 8);
         if(data.time.sync) {
             snprintf(outputString, 4, "%3d", subsecond);
             watch_display_string(outputString, 1);
@@ -536,9 +538,9 @@ static void blink_receiver_advance_setting(blink_receiver_state_t *state) {
  * @brief Displays the selected sample history.
  */
 static void blink_receiver_display_history(blink_receiver_state_t *state) {
-    if(history_position == BITS_PER_PACKAGE) {
+    if(state->history_position == BITS_PER_PACKAGE) {
         char outputString[9];
-        snprintf(outputString, 9, "%08x", state->start_samples);
+        snprintf(outputString, 9, "%08x", (unsigned)(state->start_samples & UINT32_MAX));
         watch_display_string(outputString, 2);
     } else {
         char buf[11] = "          ";
