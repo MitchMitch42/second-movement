@@ -416,11 +416,6 @@ bool blink_receiver_summarize_samples(uint8_t samples_per_bit, bool *samples) {
 }
 
 /**
- * @brief Summarizes a packed sample window.
- */
-static bool blink_receiver_summarize_sample_bits(uint8_t samples_per_bit, uint64_t samples) {
-    uint8_t bright_sample_count = 0;
-/**
  * @brief Packs samples into a bit pattern.
  */
 static uint16_t blink_receiver_pack_samples(uint8_t samples_per_bit, bool *samples) {
@@ -442,7 +437,7 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
     bool bright = blink_receiver_read_sensor() < state->light_level_border;
 
     if (!waiting_for_start || state->samples_received > 0 || bright) {
-        //transmission of packet: collect one sample
+        //collect one sample
         state->samples[state->samples_received] = bright;
         state->samples_received++;
 
