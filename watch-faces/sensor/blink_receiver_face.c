@@ -409,7 +409,12 @@ bool blink_receiver_summarize_samples(uint8_t samples_per_bit, bool *samples) {
     for (int i = 0; i < samples_per_bit; i++) {
         if (samples[i]) bright_sample_count++;
     }
-    return bright_sample_count >= (samples_per_bit / 2);
+    
+    if(bright_sample_count == (samples_per_bit / 2)) {
+        return samples[samples_per_bit - 1]; //if equal: favor last sample, as transmission is more likely too slow than too fast.
+    } else {
+        return bright_sample_count > (samples_per_bit / 2);
+    }
 }
 
 /**
