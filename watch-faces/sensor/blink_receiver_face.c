@@ -449,10 +449,10 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
         state->start_samples = (state->start_samples << 1) + (bright ? 1 : 0);
         if (blink_receiver_summarize_sample_bits(state->samples_per_bit, state->start_samples >> state->samples_per_bit) 
         && !blink_receiver_summarize_sample_bits(state->samples_per_bit, state->start_samples) 
-        && ((state->start_samples >> state->samples_per_bit) & 1)
-        && !((state->start_samples >> (state->samples_per_bit - 1)) & 1)) {
+        && ((state->start_samples >> state->samples_per_bit) & 1) //LSB of the higher samples_per_bit bits in start_samples is 1
+        && !((state->start_samples >> (state->samples_per_bit - 1)) & 1)) { //MSB of the lower samples_per_bit bits in start_samples is 0
             //start pattern received: the upper samples_per_bit bits in start_samples summarize to 1, 
-            //the lower bits summarize to 0, and there is a falling edge between the middle bits.
+            //the lower bits summarize to 0, and there is a falling edge between the middle bits (1 -> 0)
             state->bits_received = 0;
             state->packets[state->current_package] = 0;
             for (int i = 0; i < BITS_PER_PACKAGE; i++) {
