@@ -59,12 +59,14 @@
  * PACKET FORMAT
  *
  *   Header:
- *   bit 31      multipacket: another packet follows
+ *   bit 31      1-bit multipacket flag
  *   bit 30..27  4-bit command type
  * 
+ *   Payload:
  *   bit 26..8   19-bit payload
  * 
- *   bit 7..0    checksum
+ *   Checksum:
+ *   bit 7..0    8-bit CRC-8/SMBUS
  * 
  * COMMANDS
  *

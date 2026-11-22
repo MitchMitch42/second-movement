@@ -173,7 +173,9 @@ uint16_t blink_receiver_read_sensor(void) {
 }
 
 /**
- * @brief Calculates CRC-8/SMBUS over the three packet bytes.
+ * @brief Calculates CRC-8/SMBUS over the three packet bytes(bits 31..8 of packet, MSB first)
+ *        Polynomial 0x07, initial value 0, no reflection or final XOR.
+ *        Example: A3 D8 C0 -> A9.
  */
 uint8_t blink_receiver_calculate_checksum(uint8_t data_1, uint8_t data_2, uint8_t data_3)
 {
@@ -360,6 +362,12 @@ bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t 
     return true;
 }
 
+/**
+ * @brief Attempts to recover a packet with ambiguous bits by flipping subsets of the ambiguous bits.
+ * @param packet The original packet.
+ * @param ambiguous_bits A bitmask indicating which bits are ambiguous.
+ * @return The recovered packet if a single valid one is found, otherwise the original packet.
+ */
 static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguous_bits) {
     uint8_t count = 0;
     for (uint8_t bit = 0; bit < 32; bit++)
