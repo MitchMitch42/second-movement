@@ -370,7 +370,9 @@ bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t 
  * @return The recovered packet if a single valid one is found, otherwise the original packet.
  */
 static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguous_bits, uint8_t ambiguous_bits_count) {
-    if (ambiguous_bits_count > 4) return packet; //too many ambiguous bits, give up
+    if (ambiguous_bits_count > 4 || ambiguous_bits_count == 0) {
+        return packet; //too many or 0 ambiguous bits
+    }
 
     bool found = false;
     uint32_t result = 0;
@@ -393,13 +395,15 @@ static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguou
 bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packet, uint16_t subsecond) {    
     char outputString[9];
     bool pass = true;
-
     blink_receiver_packet_data_t data = { .reg = packet };
+
     uint8_t checksum = blink_receiver_calculate_checksum(data.bytes.byte_1, data.bytes.byte_2, data.bytes.byte_3);
     bool valid = checksum == data.bytes.checksum;
     if (!valid) {
+        //invalid checksum, attempt recovery
         uint32_t recovered = blink_receiver_recover_packet(packet, state->ambiguous_bits, state->ambiguous_bits_count);
         if (recovered != packet) {
+            //recovery successful
             packet = recovered;
             state->packets[state->current_package] = packet;
             data.reg = packet;
