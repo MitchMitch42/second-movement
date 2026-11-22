@@ -520,8 +520,8 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
 
                 //mark ambiguous bits if the margin is small
                 int margin = 2 * bright_count - state->samples_per_bit; // counts the difference between bright and dark samples
-                if (state->samples_per_bit > 1 && margin >= -1 && margin <= 1) {
-                    state->ambiguous_bits |= UINT32_C(1) << (BITS_PER_PACKAGE - state->bits_received);
+                if (state->samples_per_bit > 1 && margin >= -1 && margin <= 1 && state->ambiguous_bits_count < state->recover_bits) {
+                    state->ambiguous_bits |= 1u << (BITS_PER_PACKAGE - state->bits_received);
                     state->ambiguous_bits_count++;
                 }
 
