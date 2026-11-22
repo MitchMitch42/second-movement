@@ -92,6 +92,7 @@
  *   SA  Samples per bit. 
  *   LL  Light threshold. 
  *   DF  Frequency when showing the current light level.
+ *   CO  Maximum ambiguous bits to recover (0 disables recovery).
  * 
  * ERROR CODES
  *
@@ -114,9 +115,13 @@
 #define DEFAULT_READ_FREQUENCY 64
 #define MAX_FREQUENCY 128
 
-// Transmission capacity.
+// Transmission capacity
 #define BITS_PER_PACKAGE 32
 #define MAX_PACKAGE_COUNT 8
+
+//Transmission recovery
+#define MAX_RECOVER_BITS 8
+#define DEFAULT_RECOVER_BITS 0
 
 // Packet command identifiers.
 // Header 0 shall be unused, as receiving 0x00000000 has correct CRC but is likely a transmission fail and should not be a valid packet 
@@ -199,6 +204,7 @@ typedef struct {
     uint8_t read_frequency; // Sampling rate
     uint8_t idle_frequency; // Display rate
     uint8_t samples_per_bit; // Samples per bit
+    uint8_t recover_bits; // Maximum ambiguous bits to recover
 
     bool *samples; // Current bit samples
     uint32_t *packets; // Buffered packets

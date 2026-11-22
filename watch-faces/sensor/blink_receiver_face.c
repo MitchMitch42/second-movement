@@ -370,8 +370,8 @@ bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t 
  * @return The recovered packet if a single valid one is found, otherwise the original packet.
  */
 static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguous_bits, uint8_t ambiguous_bits_count) {
-    if (ambiguous_bits_count > 4 || ambiguous_bits_count == 0) {
-        return packet; //too many or 0 ambiguous bits
+    if (ambiguous_bits_count == 0) {
+        return packet; 
     }
 
     bool found = false;
@@ -578,6 +578,11 @@ static void blink_receiver_display_settings(blink_receiver_state_t *state) {
             snprintf(buf, sizeof(buf), "%5u", state->light_level_border);
             watch_display_string(buf, 4);
             break;
+        case 4:
+            watch_display_text(WATCH_POSITION_TOP_LEFT, "CO");
+            snprintf(buf, sizeof(buf), "%2u", state->recover_bits);
+            watch_display_string(buf, 2);
+            break;
         default:
             break;
     }
@@ -601,6 +606,9 @@ static void blink_receiver_advance_setting(blink_receiver_state_t *state) {
         case 3:
             state->light_level_border += 50;
             if (state->light_level_border > MAX_LIGHT_LEVEL_BORDER) state->light_level_border = MIN_LIGHT_LEVEL_BORDER;
+            break;
+        case 4:
+            state->recover_bits = state->recover_bits < MAX_RECOVER_BITS ? state->recover_bits + 1 : 0;
             break;
         default:
             break;
@@ -671,6 +679,7 @@ void blink_receiver_face_setup(uint8_t watch_face_index, void ** context_ptr) {
         state->samples_per_bit = DEFAULT_SAMPLES_PER_BIT;
         state->read_frequency = DEFAULT_READ_FREQUENCY;
         state->idle_frequency = DEFAULT_IDLE_FREQUENCY;
+        state->recover_bits = DEFAULT_RECOVER_BITS;
     }
 }
 
@@ -770,7 +779,7 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
                 case BLINK_RECEIVER_MODE_SETTING:
                     // go to next setting
                     state->settings_state++;
-                    if (state->settings_state > 3) {
+                    if (state->settings_state > 4) {
                         blink_receiver_go_to_reading_state(state); // exit settings
                     } else {
                         blink_receiver_display_settings(state);
