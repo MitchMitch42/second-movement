@@ -57,11 +57,11 @@ size_t blink_receiver_debug_idx = 0;
 
 // Each data bit is sampled eight times. Start bits are bright.
 // The first packet requests a following packet.
-// Packets: 0xA3D8C03B, 0x132370A6.
+// Packets: 0xA3D8C0A9, 0x132370D9.
 bool debug_sample_array[] = {
 1, 1, 1, 1, 1, 1, 1, 1, // bright start bit
 
-// 0xA3D8C03B
+// 0xA3D8C0A9
 1, 1, 1, 1, 1, 1, 1, 1, // 1 (A)
 0, 0, 0, 0, 0, 0, 0, 0, // 0
 1, 1, 1, 1, 1, 1, 1, 1, // 1
@@ -92,20 +92,20 @@ bool debug_sample_array[] = {
 0, 0, 0, 0, 0, 0, 0, 0, // 0
 0, 0, 0, 0, 0, 0, 0, 0, // 0
 
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (3)
+1, 1, 1, 1, 1, 1, 1, 1, // 1 (A)
 0, 0, 0, 0, 0, 0, 0, 0, // 0
 1, 1, 1, 1, 1, 1, 1, 1, // 1
-1, 1, 1, 1, 1, 1, 1, 1, // 1
+0, 0, 0, 0, 0, 0, 0, 0, // 0
 
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (B)
+1, 1, 1, 1, 1, 1, 1, 1, // 1 (9)
 0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
+0, 0, 0, 0, 0, 0, 0, 0, // 0
 1, 1, 1, 1, 1, 1, 1, 1,  // 1
 
 0, 0, 0, 0, 0, 0, 0, 0, // stop bit
 1, 1, 1, 1, 1, 1, 1, 1, // bright start bit
 
-// 0x132370A6
+// 0x132370D9
 0, 0, 0, 0, 0, 0, 0, 0, // 0 (1)
 0, 0, 0, 0, 0, 0, 0, 0, // 0
 0, 0, 0, 0, 0, 0, 0, 0, // 0
@@ -136,15 +136,15 @@ bool debug_sample_array[] = {
 0, 0, 0, 0, 0, 0, 0, 0, // 0
 0, 0, 0, 0, 0, 0, 0, 0, // 0
 
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (A)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
+1, 1, 1, 1, 1, 1, 1, 1, // 1 (D)
 1, 1, 1, 1, 1, 1, 1, 1, // 1
 0, 0, 0, 0, 0, 0, 0, 0, // 0
+1, 1, 1, 1, 1, 1, 1, 1, // 1
 
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (6)
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-0, 0, 0, 0, 0, 0, 0, 0  // 0
+1, 1, 1, 1, 1, 1, 1, 1, // 1 (9)
+0, 0, 0, 0, 0, 0, 0, 0, // 0
+0, 0, 0, 0, 0, 0, 0, 0, // 0
+1, 1, 1, 1, 1, 1, 1, 1  // 1
 };
 
 // ---------------------------
@@ -173,12 +173,18 @@ uint16_t blink_receiver_read_sensor(void) {
 }
 
 /**
- * @brief Calculates the packet checksum.
+ * @brief Calculates CRC-8/SMBUS over the three packet bytes.
  */
 uint8_t blink_receiver_calculate_checksum(uint8_t data_1, uint8_t data_2, uint8_t data_3)
 {
-    uint32_t sum = (uint32_t)data_1 + (uint32_t)data_2 + (uint32_t)data_3;
-    return (uint8_t)(sum & 0xFF);
+    uint8_t bytes[] = {data_1, data_2, data_3};
+    uint8_t crc = 0;
+    for (uint8_t i = 0; i < 3; i++) {
+        crc ^= bytes[i];
+        for (uint8_t bit = 0; bit < 8; bit++)
+            crc = (uint8_t)((crc << 1) ^ ((crc & 0x80) ? 0x07 : 0));
+    }
+    return crc;
 }
 
 
@@ -354,6 +360,27 @@ bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t 
     return true;
 }
 
+static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguous_bits) {
+    uint8_t count = 0;
+    for (uint8_t bit = 0; bit < 32; bit++)
+        count += (ambiguous_bits >> bit) & 1u;
+    if (count > 4) return packet; //too many ambiguous bits, give up
+
+    bool found = false;
+    uint32_t result = 0;
+    // (flips-1)&ambiguous produces the next smaller combination of ambiguous bits
+    for (uint32_t flips = ambiguous_bits; flips != 0; flips = (flips - 1) & ambiguous_bits) {
+        blink_receiver_packet_data_t candidate = { .reg = packet ^ flips }; //flip a subset of ambiguous bits
+        if (blink_receiver_calculate_checksum(candidate.bytes.byte_1, candidate.bytes.byte_2,
+                                              candidate.bytes.byte_3) == candidate.bytes.checksum) {
+            if (found) return packet; //only one valid recovery allowed
+            found = true;
+            result = candidate.reg;
+        }
+    }
+    return found ? result : packet;
+}
+
 /**
  * @brief Validates and processes a received packet.
  */
@@ -361,12 +388,21 @@ bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packe
     char outputString[9];
     bool pass = true;
 
-    snprintf(outputString, 9, "%08x", packet);
-    watch_display_string(outputString, 2);
-
     blink_receiver_packet_data_t data = { .reg = packet };
     uint8_t checksum = blink_receiver_calculate_checksum(data.bytes.byte_1, data.bytes.byte_2, data.bytes.byte_3);
-    if (checksum == data.bytes.checksum) {
+    bool valid = checksum == data.bytes.checksum;
+    if (!valid) {
+        uint32_t recovered = blink_receiver_recover_packet(packet, state->ambiguous_bits);
+        if (recovered != packet) {
+            packet = recovered;
+            state->packets[state->current_package] = packet;
+            data.reg = packet;
+            valid = true;
+        }
+    }
+    snprintf(outputString, 9, "%08x", packet);
+    watch_display_string(outputString, 2);
+    if (valid) {
         //correct checksum
         if (data.header.multipacket) {
             //multipacket
@@ -400,19 +436,14 @@ bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packe
 }
 
 /**
- * @brief determines if samples represent 0 or 1.
+ * @brief Counts the bright samples in a bit.
  */
-bool blink_receiver_summarize_samples(uint8_t samples_per_bit, bool *samples) {
+uint8_t blink_receiver_count_bright_samples(uint8_t samples_per_bit, bool *samples) {
     uint8_t bright_sample_count = 0;
     for (int i = 0; i < samples_per_bit; i++) {
         if (samples[i]) bright_sample_count++;
     }
-    
-    if (samples_per_bit % 2 == 0 && bright_sample_count == (samples_per_bit / 2)) {
-        return samples[samples_per_bit - 1]; //if equal: favor last sample, as transmission is more likely too slow than too fast.
-    } else {
-        return bright_sample_count > (samples_per_bit / 2);
-    }
+    return bright_sample_count;
 }
 
 /**
@@ -444,13 +475,22 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
         if (state->samples_received == state->samples_per_bit) {
             //enough samples received for a single bit
             state->samples_received = 0;
+            uint8_t bright_count = blink_receiver_count_bright_samples(state->samples_per_bit, state->samples);
+            bool bit_is_bright;
+            if (state->samples_per_bit % 2 == 0 && bright_count == state->samples_per_bit / 2) {
+                // if equal: favor last sample, as transmission is more likely too slow than too fast.
+                bit_is_bright = state->samples[state->samples_per_bit - 1];
+            } else {
+                bit_is_bright = bright_count > state->samples_per_bit / 2;
+            }
 
             if (waiting_for_start) {
                 //waiting for start bit
-                if (blink_receiver_summarize_samples(state->samples_per_bit, state->samples)) {
+                if (bit_is_bright) {
                     //enough bright samples detected: transmission of package has started
                     state->bits_received = 0;
                     state->packets[state->current_package] = 0;
+                    state->ambiguous_bits = 0;
                     for (int i = 0; i <= BITS_PER_PACKAGE; i++) {
                         state->sample_history[i] = 0;
                     }
@@ -462,10 +502,15 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
                 //start signal received: record the next packet (32 bit, 32*samples_per_bit samples)
                 state->sample_history[state->bits_received + 1] = blink_receiver_pack_samples(state->samples_per_bit, state->samples);
                 state->packets[state->current_package] = state->packets[state->current_package] << 1;
-                if (blink_receiver_summarize_samples(state->samples_per_bit, state->samples)) {
+                if (bit_is_bright) {
                     state->packets[state->current_package] += 1;
                 }
                 state->bits_received++;
+
+                //mark ambiguous bits if the margin is small
+                int margin = 2 * bright_count - state->samples_per_bit; // counts the difference between bright and dark samples
+                if (state->samples_per_bit > 1 && margin >= -1 && margin <= 1)
+                    state->ambiguous_bits |= UINT32_C(1) << (BITS_PER_PACKAGE - state->bits_received);
 
                 if (state->bits_received == BITS_PER_PACKAGE) {
                     // 32bit package complete

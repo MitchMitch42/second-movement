@@ -203,6 +203,7 @@ typedef struct {
     uint8_t samples_received; // Samples collected
     int16_t bits_received; // Bits collected
     int8_t current_package; // Active packet index
+    uint32_t ambiguous_bits; // Low-confidence bits of the active packet
 
     uint16_t *sample_history; // Captured sample groups
     uint8_t history_position; // History cursor
