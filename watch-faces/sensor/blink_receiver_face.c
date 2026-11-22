@@ -366,13 +366,11 @@ bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t 
  * @brief Attempts to recover a packet with ambiguous bits by flipping subsets of the ambiguous bits.
  * @param packet The original packet.
  * @param ambiguous_bits A bitmask indicating which bits are ambiguous.
+ * @param ambiguous_bits_count Number of ambiguous bits in the mask.
  * @return The recovered packet if a single valid one is found, otherwise the original packet.
  */
-static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguous_bits) {
-    uint8_t count = 0;
-    for (uint8_t bit = 0; bit < 32; bit++)
-        count += (ambiguous_bits >> bit) & 1u;
-    if (count > 4) return packet; //too many ambiguous bits, give up
+static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguous_bits, uint8_t ambiguous_bits_count) {
+    if (ambiguous_bits_count > 4) return packet; //too many ambiguous bits, give up
 
     bool found = false;
     uint32_t result = 0;
@@ -400,7 +398,7 @@ bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packe
     uint8_t checksum = blink_receiver_calculate_checksum(data.bytes.byte_1, data.bytes.byte_2, data.bytes.byte_3);
     bool valid = checksum == data.bytes.checksum;
     if (!valid) {
-        uint32_t recovered = blink_receiver_recover_packet(packet, state->ambiguous_bits);
+        uint32_t recovered = blink_receiver_recover_packet(packet, state->ambiguous_bits, state->ambiguous_bits_count);
         if (recovered != packet) {
             packet = recovered;
             state->packets[state->current_package] = packet;
@@ -499,6 +497,7 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
                     state->bits_received = 0;
                     state->packets[state->current_package] = 0;
                     state->ambiguous_bits = 0;
+                    state->ambiguous_bits_count = 0;
                     for (int i = 0; i <= BITS_PER_PACKAGE; i++) {
                         state->sample_history[i] = 0;
                     }
@@ -517,8 +516,10 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
 
                 //mark ambiguous bits if the margin is small
                 int margin = 2 * bright_count - state->samples_per_bit; // counts the difference between bright and dark samples
-                if (state->samples_per_bit > 1 && margin >= -1 && margin <= 1)
+                if (state->samples_per_bit > 1 && margin >= -1 && margin <= 1) {
                     state->ambiguous_bits |= UINT32_C(1) << (BITS_PER_PACKAGE - state->bits_received);
+                    state->ambiguous_bits_count++;
+                }
 
                 if (state->bits_received == BITS_PER_PACKAGE) {
                     // 32bit package complete
