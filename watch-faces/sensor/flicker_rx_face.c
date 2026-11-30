@@ -559,26 +559,31 @@ static void flicker_rx_display_settings(flicker_rx_state_t *state) {
 
     switch (state->settings_state) {
         case 0:
+            //read frequency
             watch_display_text(WATCH_POSITION_TOP_LEFT, "FC");
             snprintf(buf, sizeof(buf), "%2u", state->read_frequency);
             watch_display_string(buf, 2);
             break;
         case 1:
+            //samples per bit
             watch_display_text(WATCH_POSITION_TOP_LEFT, "SA");
             snprintf(buf, sizeof(buf), "%2u", state->samples_per_bit);
             watch_display_string(buf, 2);
             break;
         case 2:
+            //idle frequency
             watch_display_text(WATCH_POSITION_TOP_LEFT, "DF");
             snprintf(buf, sizeof(buf), "%2u", state->idle_frequency);
             watch_display_string(buf, 2);
             break;
         case 3:
+            //light level border
             watch_display_text(WATCH_POSITION_TOP_LEFT, "LL");
             snprintf(buf, sizeof(buf), "%5u", state->light_level_border);
             watch_display_string(buf, 4);
             break;
         case 4:
+            //recover bits
             watch_display_text(WATCH_POSITION_TOP_LEFT, "CO");
             snprintf(buf, sizeof(buf), "%2u", state->recover_bits);
             watch_display_string(buf, 2);
@@ -594,20 +599,25 @@ static void flicker_rx_display_settings(flicker_rx_state_t *state) {
 static void flicker_rx_advance_setting(flicker_rx_state_t *state) {
     switch (state->settings_state) {
         case 0:
+            //read frequency
             state->read_frequency = state->read_frequency * 2 > MAX_FREQUENCY ? 1 : state->read_frequency * 2;
             break;
         case 1:
+            //samples per bit
             state->samples_per_bit = state->samples_per_bit < 16 ? state->samples_per_bit + 1 : state->samples_per_bit * 2;
             if (state->samples_per_bit > MAX_SAMPLES_PER_BIT) state->samples_per_bit = 1;
             break;
         case 2:
+            //idle frequency
             state->idle_frequency = state->idle_frequency * 2 > MAX_FREQUENCY ? 1 : state->idle_frequency * 2;
             break;
         case 3:
+            //light level border
             state->light_level_border += 50;
             if (state->light_level_border > MAX_LIGHT_LEVEL_BORDER) state->light_level_border = MIN_LIGHT_LEVEL_BORDER;
             break;
         case 4:
+            //recover bits
             state->recover_bits = state->recover_bits < MAX_RECOVER_BITS ? state->recover_bits + 1 : 0;
             break;
         default:
