@@ -25,7 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "adc.h"
-#include "blink_receiver_face.h"
+#include "flicker_rx_face.h"
 #include "delay.h"
 #include "watch.h"
 #include "filesystem.h"
