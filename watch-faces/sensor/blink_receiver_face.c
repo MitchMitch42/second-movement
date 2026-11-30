@@ -54,7 +54,7 @@ static int8_t triumph_sound[] = {
 
 #define BR_DEBUG 0
 
-size_t blink_receiver_debug_idx = 0;
+size_t flicker_rx_debug_idx = 0;
 
 // Each data bit is sampled eight times. Start bits are bright.
 // The first packet requests a following packet.
@@ -155,7 +155,7 @@ bool debug_sample_array[] = {
 /**
  * @brief Reads the light sensor.
  */
-uint16_t blink_receiver_read_sensor(void) {
+uint16_t flicker_rx_read_sensor(void) {
     HAL_GPIO_IR_ENABLE_out();
     HAL_GPIO_IR_ENABLE_clr();
     HAL_GPIO_IRSENSE_pmuxen(HAL_GPIO_PMUX_ADC);
@@ -163,7 +163,7 @@ uint16_t blink_receiver_read_sensor(void) {
     adc_enable();
     uint16_t ret = adc_get_analog_value(HAL_GPIO_IRSENSE_pin());
     if (BR_DEBUG) {
-        ret = debug_sample_array[blink_receiver_debug_idx++ % (sizeof(debug_sample_array) / sizeof(debug_sample_array[0]))]
+        ret = debug_sample_array[flicker_rx_debug_idx++ % (sizeof(debug_sample_array) / sizeof(debug_sample_array[0]))]
             ? 0 : UINT16_MAX;
     }
     adc_disable();
@@ -178,7 +178,7 @@ uint16_t blink_receiver_read_sensor(void) {
  *        Polynomial 0x07, initial value 0, no reflection or final XOR.
  *        Example: A3 D8 C0 -> A9.
  */
-uint8_t blink_receiver_calculate_checksum(uint8_t data_1, uint8_t data_2, uint8_t data_3) {
+uint8_t flicker_rx_calculate_checksum(uint8_t data_1, uint8_t data_2, uint8_t data_3) {
     uint8_t bytes[] = {data_1, data_2, data_3};
     uint8_t crc = 0;
     for (uint8_t i = 0; i < 3; i++) {
@@ -198,8 +198,8 @@ uint8_t blink_receiver_calculate_checksum(uint8_t data_1, uint8_t data_2, uint8_
 /**
  * @brief Sets the clock from a received time. Can synchronize to the timestamp when packet was received.  
  */
-void blink_receiver_handle_command_time(uint32_t packet, uint16_t subsecond, uint8_t frequency, bool log) {
-    blink_receiver_packet_data_t data = { .reg = packet };
+void flicker_rx_handle_command_time(uint32_t packet, uint16_t subsecond, uint8_t frequency, bool log) {
+    flicker_rx_packet_data_t data = { .reg = packet };
     
     if (data.time.sync) {
         //Synchronizes the clock. The transmitting program makes sure last bit of the packet 
@@ -239,8 +239,8 @@ void blink_receiver_handle_command_time(uint32_t packet, uint16_t subsecond, uin
 /**
  * @brief Sets the date from a received date.
  */
-void blink_receiver_handle_command_date(uint32_t packet, bool log) {
-    blink_receiver_packet_data_t data = { .reg = packet };
+void flicker_rx_handle_command_date(uint32_t packet, bool log) {
+    flicker_rx_packet_data_t data = { .reg = packet };
 
     watch_date_time_t date_time = movement_get_local_date_time();
     date_time.unit.day = data.date.day;
@@ -265,8 +265,8 @@ void blink_receiver_handle_command_date(uint32_t packet, bool log) {
 /**
  * @brief Sets the received time zone.
  */
-static bool blink_receiver_handle_command_zone(uint32_t packet, bool log) {
-    blink_receiver_packet_data_t zone_packet = { .reg = packet };
+static bool flicker_rx_handle_command_zone(uint32_t packet, bool log) {
+    flicker_rx_packet_data_t zone_packet = { .reg = packet };
     if (zone_packet.zone.index >= NUM_ZONE_NAMES) {
         return false;
     }
@@ -285,8 +285,8 @@ static bool blink_receiver_handle_command_zone(uint32_t packet, bool log) {
 /**
  * @brief Stores a received coordinate (latiitude or longitude).
  */
-static void blink_receiver_handle_command_location(uint32_t packet, bool is_latitude, bool log) {
-    blink_receiver_packet_data_t location_packet = { .reg = packet };
+static void flicker_rx_handle_command_location(uint32_t packet, bool is_latitude, bool log) {
+    flicker_rx_packet_data_t location_packet = { .reg = packet };
     int16_t value = (int16_t)location_packet.location.value;
 
     movement_location_t maybe_location = {0};
@@ -313,8 +313,8 @@ static void blink_receiver_handle_command_location(uint32_t packet, bool is_lati
 /**
  * @brief Sets the LED color from a received RGB command.
  */
-static void blink_receiver_handle_command_set_led(uint32_t packet) {
-    blink_receiver_packet_data_t led_packet = { .reg = packet };
+static void flicker_rx_handle_command_set_led(uint32_t packet) {
+    flicker_rx_packet_data_t led_packet = { .reg = packet };
     movement_color_t color = {
         .red = led_packet.led.red,
         .green = led_packet.led.green,
@@ -329,31 +329,31 @@ static void blink_receiver_handle_command_set_led(uint32_t packet) {
 /**
  * @brief Executes a received command.
  */
-bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t frequency, bool log) {
-    blink_receiver_packet_data_t data = { .reg = packet };
+bool flicker_rx_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t frequency, bool log) {
+    flicker_rx_packet_data_t data = { .reg = packet };
     switch (data.header.type) {
-        case BLINK_RECEIVER_HEADER_TIMESET:     
-            blink_receiver_handle_command_time(packet, subsecond, frequency, log);
+        case FLICKER_RX_HEADER_TIMESET:
+            flicker_rx_handle_command_time(packet, subsecond, frequency, log);
             break;
-        case BLINK_RECEIVER_HEADER_DATESET:
-            blink_receiver_handle_command_date(packet, log);
+        case FLICKER_RX_HEADER_DATESET:
+            flicker_rx_handle_command_date(packet, log);
             break;
-        case BLINK_RECEIVER_HEADER_LATITUDE:
-            blink_receiver_handle_command_location(packet, true, log);
+        case FLICKER_RX_HEADER_LATITUDE:
+            flicker_rx_handle_command_location(packet, true, log);
             break;
-        case BLINK_RECEIVER_HEADER_LONGITUDE:
-            blink_receiver_handle_command_location(packet, false, log);
+        case FLICKER_RX_HEADER_LONGITUDE:
+            flicker_rx_handle_command_location(packet, false, log);
             break;
-        case BLINK_RECEIVER_HEADER_SET_ZONE:
-            if (!blink_receiver_handle_command_zone(packet, log)) {
+        case FLICKER_RX_HEADER_SET_ZONE:
+            if (!flicker_rx_handle_command_zone(packet, log)) {
                 watch_display_text(WATCH_POSITION_TOP_LEFT, "MZ"); // unknown zone
                 return false;
             }
             break;
-        case BLINK_RECEIVER_HEADER_SET_LED:
-            blink_receiver_handle_command_set_led(packet);
+        case FLICKER_RX_HEADER_SET_LED:
+            flicker_rx_handle_command_set_led(packet);
             break;
-        case BLINK_RECEIVER_HEADER_TEST:
+        case FLICKER_RX_HEADER_TEST:
             watch_display_text(WATCH_POSITION_TOP_LEFT, "XX"); // test header
             break;
         default: 
@@ -370,7 +370,7 @@ bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t 
  * @param ambiguous_bits_count Number of ambiguous bits in the mask.
  * @return The recovered packet if a single valid one is found, otherwise the original packet.
  */
-static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguous_bits, uint8_t ambiguous_bits_count) {
+static uint32_t flicker_rx_recover_packet(uint32_t packet, uint32_t ambiguous_bits, uint8_t ambiguous_bits_count) {
     if (ambiguous_bits_count == 0) {
         return packet; 
     }
@@ -379,8 +379,8 @@ static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguou
     uint32_t result = 0;
     // (flips-1)&ambiguous produces the next smaller combination of ambiguous bits
     for (uint32_t flips = ambiguous_bits; flips != 0; flips = (flips - 1) & ambiguous_bits) {
-        blink_receiver_packet_data_t candidate = { .reg = packet ^ flips }; //flip a subset of ambiguous bits
-        if (blink_receiver_calculate_checksum(candidate.bytes.byte_1, candidate.bytes.byte_2, candidate.bytes.byte_3) == candidate.bytes.checksum) {
+        flicker_rx_packet_data_t candidate = { .reg = packet ^ flips }; //flip a subset of ambiguous bits
+        if (flicker_rx_calculate_checksum(candidate.bytes.byte_1, candidate.bytes.byte_2, candidate.bytes.byte_3) == candidate.bytes.checksum) {
             if (found) return packet; //only one valid recovery allowed
             found = true;
             result = candidate.reg;
@@ -392,16 +392,16 @@ static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguou
 /**
  * @brief Validates and processes a received packet.
  */
-bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packet, uint16_t subsecond) {    
+bool flicker_rx_process_packet(flicker_rx_state_t *state, uint32_t packet, uint16_t subsecond) {
     char output_string[9];
     bool pass = true;
-    blink_receiver_packet_data_t data = { .reg = packet };
+    flicker_rx_packet_data_t data = { .reg = packet };
 
-    uint8_t checksum = blink_receiver_calculate_checksum(data.bytes.byte_1, data.bytes.byte_2, data.bytes.byte_3);
+    uint8_t checksum = flicker_rx_calculate_checksum(data.bytes.byte_1, data.bytes.byte_2, data.bytes.byte_3);
     bool valid = checksum == data.bytes.checksum;
     if (!valid) {
         //invalid checksum, attempt recovery
-        uint32_t recovered = blink_receiver_recover_packet(packet, state->ambiguous_bits, state->ambiguous_bits_count);
+        uint32_t recovered = flicker_rx_recover_packet(packet, state->ambiguous_bits, state->ambiguous_bits_count);
         if (recovered != packet) {
             //recovery successful
             packet = recovered;
@@ -426,7 +426,7 @@ bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packe
         } else { 
             //multipacket bit not set: process received packet(s)
             for (uint8_t i = 0; i <= state->current_package && pass; i++) {
-                pass = blink_receiver_execute_packet(state->packets[i], subsecond, state->read_frequency, i == state->current_package);
+                pass = flicker_rx_execute_packet(state->packets[i], subsecond, state->read_frequency, i == state->current_package);
             }
         }
     } else {
@@ -448,7 +448,7 @@ bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packe
 /**
  * @brief Counts the bright samples in a bit.
  */
-uint8_t blink_receiver_count_bright_samples(uint8_t samples_per_bit, bool *samples) {
+uint8_t flicker_rx_count_bright_samples(uint8_t samples_per_bit, bool *samples) {
     uint8_t bright_sample_count = 0;
     for (int i = 0; i < samples_per_bit; i++) {
         if (samples[i]) bright_sample_count++;
@@ -459,7 +459,7 @@ uint8_t blink_receiver_count_bright_samples(uint8_t samples_per_bit, bool *sampl
 /**
  * @brief Packs samples into a bit pattern.
  */
-static uint16_t blink_receiver_pack_samples(uint8_t samples_per_bit, bool *samples) {
+static uint16_t flicker_rx_pack_samples(uint8_t samples_per_bit, bool *samples) {
     uint16_t pattern = 0;
     for (uint8_t i = 0; i < samples_per_bit; i++) {
         pattern = (uint16_t)((pattern << 1) | (samples[i] ? 1u : 0u));
@@ -471,11 +471,11 @@ static uint16_t blink_receiver_pack_samples(uint8_t samples_per_bit, bool *sampl
  * @brief Read one sample
  * @param waiting_for_start true if currently searching for start bit. false if start bit was received and actual packet is transmitted.
  */
-static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, blink_receiver_state_t *state, uint16_t subsecond) {
-    blink_receiver_mode next_mode = waiting_for_start ? BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT : BLINK_RECEIVER_MODE_RECORD;
+static flicker_rx_mode flicker_rx_read_sample(bool waiting_for_start, flicker_rx_state_t *state, uint16_t subsecond) {
+    flicker_rx_mode next_mode = waiting_for_start ? FLICKER_RX_MODE_WAIT_FOR_START_BIT : FLICKER_RX_MODE_RECORD;
 
     // here the actual readout of the sensor happens
-    bool bright = blink_receiver_read_sensor() < state->light_level_border;
+    bool bright = flicker_rx_read_sensor() < state->light_level_border;
 
     if (!waiting_for_start || state->samples_received > 0 || bright) {
         //collect one sample
@@ -485,7 +485,7 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
         if (state->samples_received == state->samples_per_bit) {
             //enough samples received for a single bit
             state->samples_received = 0;
-            uint8_t bright_count = blink_receiver_count_bright_samples(state->samples_per_bit, state->samples);
+            uint8_t bright_count = flicker_rx_count_bright_samples(state->samples_per_bit, state->samples);
             bool bit_is_bright;
             if (state->samples_per_bit % 2 == 0 && bright_count == state->samples_per_bit / 2) {
                 // if equal: favor last sample, as transmission is more likely too slow than too fast.
@@ -506,12 +506,12 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
                         state->sample_history[i] = 0;
                     }
                     state->sample_history[0] =
-                        blink_receiver_pack_samples(state->samples_per_bit, state->samples);
-                    next_mode = BLINK_RECEIVER_MODE_RECORD;
+                        flicker_rx_pack_samples(state->samples_per_bit, state->samples);
+                    next_mode = FLICKER_RX_MODE_RECORD;
                 }
             } else {
                 //start signal received: record the next packet (32 bit, 32*samples_per_bit samples)
-                state->sample_history[state->bits_received + 1] = blink_receiver_pack_samples(state->samples_per_bit, state->samples);
+                state->sample_history[state->bits_received + 1] = flicker_rx_pack_samples(state->samples_per_bit, state->samples);
                 state->packets[state->current_package] = state->packets[state->current_package] << 1;
                 if (bit_is_bright) {
                     state->packets[state->current_package] += 1;
@@ -527,15 +527,15 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
 
                 if (state->bits_received == BITS_PER_PACKAGE) {
                     // 32bit package complete
-                    if (blink_receiver_process_packet(state, state->packets[state->current_package], subsecond)) {
+                    if (flicker_rx_process_packet(state, state->packets[state->current_package], subsecond)) {
                         //another package is coming
                         state->bits_received = 0;
                         state->current_package++;
-                        next_mode = BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT;
+                        next_mode = FLICKER_RX_MODE_WAIT_FOR_START_BIT;
                     } else {
                         //transmission complete
                         movement_request_tick_frequency(state->idle_frequency);
-                        next_mode = BLINK_RECEIVER_MODE_IDLE;
+                        next_mode = FLICKER_RX_MODE_IDLE;
                     }
                 }
             }
@@ -552,7 +552,7 @@ static blink_receiver_mode blink_receiver_read_sample(bool waiting_for_start, bl
 /**
  * @brief Displays the selected setting.
  */
-static void blink_receiver_display_settings(blink_receiver_state_t *state) {
+static void flicker_rx_display_settings(flicker_rx_state_t *state) {
     char buf[6];
     watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
     watch_display_text(WATCH_POSITION_BOTTOM, "      ");
@@ -591,7 +591,7 @@ static void blink_receiver_display_settings(blink_receiver_state_t *state) {
 /**
  * @brief Advances the selected setting.
  */
-static void blink_receiver_advance_setting(blink_receiver_state_t *state) {
+static void flicker_rx_advance_setting(flicker_rx_state_t *state) {
     switch (state->settings_state) {
         case 0:
             state->read_frequency = state->read_frequency * 2 > MAX_FREQUENCY ? 1 : state->read_frequency * 2;
@@ -622,7 +622,7 @@ static void blink_receiver_advance_setting(blink_receiver_state_t *state) {
 /**
  * @brief Displays the selected sample history.
  */
-static void blink_receiver_display_history(blink_receiver_state_t *state) {
+static void flicker_rx_display_history(flicker_rx_state_t *state) {
     char buf[11] = "          ";
     uint8_t bit_index = state->samples_per_bit > 8
         ? state->history_position / 2 : state->history_position;
@@ -644,10 +644,10 @@ static void blink_receiver_display_history(blink_receiver_state_t *state) {
 /**
  * @brief Moves through the sample history.
  */
-static void blink_receiver_move_history(blink_receiver_state_t *state, int8_t direction) {
+static void flicker_rx_move_history(flicker_rx_state_t *state, int8_t direction) {
     uint8_t history_length = (BITS_PER_PACKAGE + 1) * (state->samples_per_bit > 8 ? 2 : 1);
     state->history_position = (state->history_position + history_length + direction) % history_length;
-    blink_receiver_display_history(state);
+    flicker_rx_display_history(state);
 }
 
 // ---------------------------
@@ -657,20 +657,20 @@ static void blink_receiver_move_history(blink_receiver_state_t *state, int8_t di
 /**
  * @brief Returns to the light display.
  */
-static void blink_receiver_go_to_reading_state(blink_receiver_state_t *state) {
-    state->mode = BLINK_RECEIVER_MODE_DISPLAY_CURRENT_LIGHT;
+static void flicker_rx_go_to_reading_state(flicker_rx_state_t *state) {
+    state->mode = FLICKER_RX_MODE_DISPLAY_CURRENT_LIGHT;
     movement_request_tick_frequency(state->idle_frequency);
     movement_force_led_off();
     watch_clear_display();
     watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "BLI", "BL");
 }
 
-void blink_receiver_face_setup(uint8_t watch_face_index, void ** context_ptr) {
+void flicker_rx_face_setup(uint8_t watch_face_index, void ** context_ptr) {
     (void) watch_face_index;
     if (*context_ptr == NULL) {
-        *context_ptr = malloc(sizeof(blink_receiver_state_t));
-        memset(*context_ptr, 0, sizeof(blink_receiver_state_t));
-        blink_receiver_state_t *state = (blink_receiver_state_t *) *context_ptr;
+        *context_ptr = malloc(sizeof(flicker_rx_state_t));
+        memset(*context_ptr, 0, sizeof(flicker_rx_state_t));
+        flicker_rx_state_t *state = (flicker_rx_state_t *) *context_ptr;
 
         state->samples = malloc(MAX_SAMPLES_PER_BIT * sizeof(*state->samples));
         state->sample_history = malloc((BITS_PER_PACKAGE + 1) * sizeof(*state->sample_history));
@@ -683,37 +683,37 @@ void blink_receiver_face_setup(uint8_t watch_face_index, void ** context_ptr) {
     }
 }
 
-void blink_receiver_face_activate(void *context) {
+void flicker_rx_face_activate(void *context) {
     (void) context;
-    blink_receiver_state_t *state = (blink_receiver_state_t *)context;
+    flicker_rx_state_t *state = (flicker_rx_state_t *)context;
 }
 
-bool blink_receiver_face_loop(movement_event_t event, void *context) {
-    blink_receiver_state_t *state = (blink_receiver_state_t *)context;
+bool flicker_rx_face_loop(movement_event_t event, void *context) {
+    flicker_rx_state_t *state = (flicker_rx_state_t *)context;
     char buf[7];
     switch (event.event_type) {
         case EVENT_NONE:
             break;
         case EVENT_ACTIVATE:
-            blink_receiver_go_to_reading_state(state);
+            flicker_rx_go_to_reading_state(state);
             break;
         case EVENT_TICK:
             switch (state->mode) {
-                case BLINK_RECEIVER_MODE_DISPLAY_CURRENT_LIGHT:
+                case FLICKER_RX_MODE_DISPLAY_CURRENT_LIGHT:
                     // starting state: show current light value          
-                    snprintf(buf, 7, "%-6d", blink_receiver_read_sensor());
+                    snprintf(buf, 7, "%-6d", flicker_rx_read_sensor());
                     watch_display_text(WATCH_POSITION_BOTTOM, buf);
                     break;            
-                case BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT:     
+                case FLICKER_RX_MODE_WAIT_FOR_START_BIT:
                     // listening for start bit
-                    state->mode = blink_receiver_read_sample(true, state, event.subsecond);
-                    if (state->mode == BLINK_RECEIVER_MODE_RECORD) {
+                    state->mode = flicker_rx_read_sample(true, state, event.subsecond);
+                    if (state->mode == FLICKER_RX_MODE_RECORD) {
                         watch_display_string("  SAMPLE", 2);
                     }
                     break;   
-                case BLINK_RECEIVER_MODE_RECORD: 
+                case FLICKER_RX_MODE_RECORD:
                     // recording a package    
-                    state->mode = blink_receiver_read_sample(false, state, event.subsecond);
+                    state->mode = flicker_rx_read_sample(false, state, event.subsecond);
                     break;
                 default: //IDLE and SETTINGS and HISTORY
                     break;
@@ -722,32 +722,32 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
         case EVENT_ALARM_BUTTON_UP:
             // Start or interrupt listening to incoming transmission
             switch (state->mode) {
-                case BLINK_RECEIVER_MODE_DISPLAY_CURRENT_LIGHT:
-                case BLINK_RECEIVER_MODE_IDLE:
+                case FLICKER_RX_MODE_DISPLAY_CURRENT_LIGHT:
+                case FLICKER_RX_MODE_IDLE:
                     // start listening
                     watch_buzzer_play_note(BUZZER_NOTE_E5, 100);
                     state->samples_received = 0;
                     state->current_package = 0;
-                    state->mode = BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT;
+                    state->mode = FLICKER_RX_MODE_WAIT_FOR_START_BIT;
                     watch_display_string("  START ", 2);
-                    blink_receiver_debug_idx = 0;
+                    flicker_rx_debug_idx = 0;
                     movement_request_tick_frequency(state->read_frequency);
                     movement_force_led_off();
                     break;
-                case BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT:
-                case BLINK_RECEIVER_MODE_RECORD:
+                case FLICKER_RX_MODE_WAIT_FOR_START_BIT:
+                case FLICKER_RX_MODE_RECORD:
                     // interrupt listening
                     //watch_buzzer_play_note(BUZZER_NOTE_E4, 200);
-                    blink_receiver_go_to_reading_state(state);
+                    flicker_rx_go_to_reading_state(state);
                     break;
-                case BLINK_RECEIVER_MODE_HISTORY:
+                case FLICKER_RX_MODE_HISTORY:
                     // move to next history position
-                    blink_receiver_move_history(state, 1);
+                    flicker_rx_move_history(state, 1);
                     break;
-                case BLINK_RECEIVER_MODE_SETTING:
+                case FLICKER_RX_MODE_SETTING:
                     // advance setting
-                    blink_receiver_advance_setting(state);
-                    blink_receiver_display_settings(state);
+                    flicker_rx_advance_setting(state);
+                    flicker_rx_display_settings(state);
                     break;
                 default:
                     break;
@@ -755,16 +755,16 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
             break;
         case EVENT_ALARM_LONG_PRESS:
             switch (state->mode) {
-                case BLINK_RECEIVER_MODE_HISTORY:
+                case FLICKER_RX_MODE_HISTORY:
                     // exit history
-                    blink_receiver_go_to_reading_state(state);
+                    flicker_rx_go_to_reading_state(state);
                     break;
-                case BLINK_RECEIVER_MODE_DISPLAY_CURRENT_LIGHT:
-                case BLINK_RECEIVER_MODE_IDLE:
+                case FLICKER_RX_MODE_DISPLAY_CURRENT_LIGHT:
+                case FLICKER_RX_MODE_IDLE:
                     // enter history
                     state->history_position = 0;
-                    state->mode = BLINK_RECEIVER_MODE_HISTORY;
-                    blink_receiver_display_history(state);
+                    state->mode = FLICKER_RX_MODE_HISTORY;
+                    flicker_rx_display_history(state);
                     break;
                 default:
                     break;
@@ -772,25 +772,25 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
             break;
         case EVENT_LIGHT_BUTTON_UP:
             switch (state->mode) {
-                case BLINK_RECEIVER_MODE_HISTORY:
+                case FLICKER_RX_MODE_HISTORY:
                     // move to previous history position
-                    blink_receiver_move_history(state, -1);
+                    flicker_rx_move_history(state, -1);
                     break;
-                case BLINK_RECEIVER_MODE_SETTING:
+                case FLICKER_RX_MODE_SETTING:
                     // go to next setting
                     state->settings_state++;
                     if (state->settings_state > 4) {
-                        blink_receiver_go_to_reading_state(state); // exit settings
+                        flicker_rx_go_to_reading_state(state); // exit settings
                     } else {
-                        blink_receiver_display_settings(state);
+                        flicker_rx_display_settings(state);
                     }
                     break;
-                case BLINK_RECEIVER_MODE_DISPLAY_CURRENT_LIGHT:
-                case BLINK_RECEIVER_MODE_IDLE:
+                case FLICKER_RX_MODE_DISPLAY_CURRENT_LIGHT:
+                case FLICKER_RX_MODE_IDLE:
                     // enter settings
                     state->settings_state = 0;
-                    state->mode = BLINK_RECEIVER_MODE_SETTING;
-                    blink_receiver_display_settings(state);
+                    state->mode = FLICKER_RX_MODE_SETTING;
+                    flicker_rx_display_settings(state);
                     break;
                 default:
                     break;
@@ -799,12 +799,12 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
         case EVENT_LIGHT_LONG_PRESS:
             // exit settings
             switch (state->mode) {
-                case BLINK_RECEIVER_MODE_SETTING:
-                    blink_receiver_go_to_reading_state(state); // exit settings
+                case FLICKER_RX_MODE_SETTING:
+                    flicker_rx_go_to_reading_state(state); // exit settings
                     break;
-                case BLINK_RECEIVER_MODE_DISPLAY_CURRENT_LIGHT:
+                case FLICKER_RX_MODE_DISPLAY_CURRENT_LIGHT:
                     // idle (to freeze current light value)
-                    state->mode = BLINK_RECEIVER_MODE_IDLE;
+                    state->mode = FLICKER_RX_MODE_IDLE;
                     break;
                 default:
                     break;
@@ -822,7 +822,7 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
     return false;
 }
 
-void blink_receiver_face_resign(void *context) {
+void flicker_rx_face_resign(void *context) {
     (void) context;
     movement_request_tick_frequency(1);
 }

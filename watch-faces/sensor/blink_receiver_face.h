@@ -27,7 +27,7 @@
 #include "movement.h"
 
 /*
- * BLINK RECEIVER
+ * FLICKER RX
  *
  * Receives data encoded as timed light pulses through the watch's light
  * sensor. Bright and dark pulses represent binary values, allowing a
@@ -125,23 +125,23 @@
 
 // Packet command identifiers.
 // Header 0 shall be unused, as receiving 0x00000000 has correct CRC but is likely a transmission fail and should not be a valid packet 
-#define BLINK_RECEIVER_HEADER_TIMESET 1
-#define BLINK_RECEIVER_HEADER_DATESET 2
-#define BLINK_RECEIVER_HEADER_LATITUDE 4
-#define BLINK_RECEIVER_HEADER_LONGITUDE 5
-#define BLINK_RECEIVER_HEADER_SET_ZONE 6
-#define BLINK_RECEIVER_HEADER_TEST 7
-#define BLINK_RECEIVER_HEADER_SET_LED 8
+#define FLICKER_RX_HEADER_TIMESET 1
+#define FLICKER_RX_HEADER_DATESET 2
+#define FLICKER_RX_HEADER_LATITUDE 4
+#define FLICKER_RX_HEADER_LONGITUDE 5
+#define FLICKER_RX_HEADER_SET_ZONE 6
+#define FLICKER_RX_HEADER_TEST 7
+#define FLICKER_RX_HEADER_SET_LED 8
 
 // Receiver operating modes.
 typedef enum {
-    BLINK_RECEIVER_MODE_IDLE,
-    BLINK_RECEIVER_MODE_DISPLAY_CURRENT_LIGHT,
-    BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT,
-    BLINK_RECEIVER_MODE_RECORD,
-    BLINK_RECEIVER_MODE_SETTING,
-    BLINK_RECEIVER_MODE_HISTORY
-} blink_receiver_mode;
+    FLICKER_RX_MODE_IDLE,
+    FLICKER_RX_MODE_DISPLAY_CURRENT_LIGHT,
+    FLICKER_RX_MODE_WAIT_FOR_START_BIT,
+    FLICKER_RX_MODE_RECORD,
+    FLICKER_RX_MODE_SETTING,
+    FLICKER_RX_MODE_HISTORY
+} flicker_rx_mode;
 
 // Shared packet layouts.
 typedef union {
@@ -194,10 +194,10 @@ typedef union {
         uint32_t header : 5;
     } led; // LED color command
     uint32_t reg;
-} blink_receiver_packet_data_t;
+} flicker_rx_packet_data_t;
 
 typedef struct {
-    blink_receiver_mode mode; // Current mode
+    flicker_rx_mode mode; // Current mode
 
     uint8_t settings_state; // Selected setting
     uint32_t light_level_border; // Sensor threshold: anything below this value is considered bright, above this value is considered dark
@@ -217,17 +217,17 @@ typedef struct {
     uint16_t *sample_history; // Captured sample groups
     uint8_t history_position; // History cursor
 
-} blink_receiver_state_t;
+} flicker_rx_state_t;
 
-void blink_receiver_face_setup(uint8_t watch_face_index, void ** context_ptr);
-void blink_receiver_face_activate(void *context);
-bool blink_receiver_face_loop(movement_event_t event, void *context);
-void blink_receiver_face_resign(void *context);
+void flicker_rx_face_setup(uint8_t watch_face_index, void ** context_ptr);
+void flicker_rx_face_activate(void *context);
+bool flicker_rx_face_loop(movement_event_t event, void *context);
+void flicker_rx_face_resign(void *context);
 
-#define blink_receiver_face ((const watch_face_t){ \
-    blink_receiver_face_setup, \
-    blink_receiver_face_activate, \
-    blink_receiver_face_loop, \
-    blink_receiver_face_resign, \
+#define flicker_rx_face ((const watch_face_t){ \
+    flicker_rx_face_setup, \
+    flicker_rx_face_activate, \
+    flicker_rx_face_loop, \
+    flicker_rx_face_resign, \
     NULL, \
 })
