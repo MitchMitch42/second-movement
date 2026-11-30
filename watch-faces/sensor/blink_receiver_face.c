@@ -161,7 +161,7 @@ uint16_t blink_receiver_read_sensor(void) {
     HAL_GPIO_IRSENSE_pmuxen(HAL_GPIO_PMUX_ADC);
     adc_init();
     adc_enable();
-    uint16_t ret= adc_get_analog_value(HAL_GPIO_IRSENSE_pin());
+    uint16_t ret = adc_get_analog_value(HAL_GPIO_IRSENSE_pin());
     if (BR_DEBUG) {
         ret = debug_sample_array[blink_receiver_debug_idx++ % (sizeof(debug_sample_array) / sizeof(debug_sample_array[0]))]
             ? 0 : UINT16_MAX;
@@ -178,14 +178,14 @@ uint16_t blink_receiver_read_sensor(void) {
  *        Polynomial 0x07, initial value 0, no reflection or final XOR.
  *        Example: A3 D8 C0 -> A9.
  */
-uint8_t blink_receiver_calculate_checksum(uint8_t data_1, uint8_t data_2, uint8_t data_3)
-{
+uint8_t blink_receiver_calculate_checksum(uint8_t data_1, uint8_t data_2, uint8_t data_3) {
     uint8_t bytes[] = {data_1, data_2, data_3};
     uint8_t crc = 0;
     for (uint8_t i = 0; i < 3; i++) {
         crc ^= bytes[i];
-        for (uint8_t bit = 0; bit < 8; bit++)
+        for (uint8_t bit = 0; bit < 8; bit++) {
             crc = (uint8_t)((crc << 1) ^ ((crc & 0x80) ? 0x07 : 0));
+        }
     }
     return crc;
 }
@@ -198,15 +198,14 @@ uint8_t blink_receiver_calculate_checksum(uint8_t data_1, uint8_t data_2, uint8_
 /**
  * @brief Sets the clock from a received time. Can synchronize to the timestamp when packet was received.  
  */
-void blink_receiver_handle_command_time(uint32_t packet, uint16_t subsecond, uint8_t frequency, bool log)
-{
+void blink_receiver_handle_command_time(uint32_t packet, uint16_t subsecond, uint8_t frequency, bool log) {
     blink_receiver_packet_data_t data = { .reg = packet };
     
     if (data.time.sync) {
         //Synchronizes the clock. The transmitting program makes sure last bit of the packet 
         //arrives exactly when a "new" second starts, so the timestamp of the packet is known by the millisecond (hich is 0).
         //We stop the watch for a few ms (up to 999ms), until the watch is synchronized to the packet.
-        uint16_t ms= (uint16_t)((((double)subsecond * 1000.0) / (double)frequency) + 0.5); 
+        uint16_t ms = (uint16_t)((((double)subsecond * 1000.0) / (double)frequency) + 0.5);
         watch_rtc_enable(false);
         delay_ms(ms); // delay clock
         watch_rtc_enable(true);
@@ -222,16 +221,16 @@ void blink_receiver_handle_command_time(uint32_t packet, uint16_t subsecond, uin
         watch_display_text(WATCH_POSITION_TOP_LEFT, "T ");
         watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
         watch_display_text(WATCH_POSITION_BOTTOM, "      ");
-        char outputString[4];
-        snprintf(outputString, 3, "%02d", date_time.unit.hour);
-        watch_display_string(outputString, 4);
-        snprintf(outputString, 3, "%02d", date_time.unit.minute);
-        watch_display_string(outputString, 6);
-        snprintf(outputString, 3, "%02d", date_time.unit.second);
-        watch_display_string(outputString, 8);
-        if(data.time.sync) {
-            snprintf(outputString, 4, "%3d", subsecond);
-            watch_display_string(outputString, 1);
+        char output_string[4];
+        snprintf(output_string, 3, "%02d", date_time.unit.hour);
+        watch_display_string(output_string, 4);
+        snprintf(output_string, 3, "%02d", date_time.unit.minute);
+        watch_display_string(output_string, 6);
+        snprintf(output_string, 3, "%02d", date_time.unit.second);
+        watch_display_string(output_string, 8);
+        if (data.time.sync) {
+            snprintf(output_string, 4, "%3d", subsecond);
+            watch_display_string(output_string, 1);
         }
         watch_set_colon();
     }
@@ -240,8 +239,7 @@ void blink_receiver_handle_command_time(uint32_t packet, uint16_t subsecond, uin
 /**
  * @brief Sets the date from a received date.
  */
-void blink_receiver_handle_command_date(uint32_t packet, bool log)
-{
+void blink_receiver_handle_command_date(uint32_t packet, bool log) {
     blink_receiver_packet_data_t data = { .reg = packet };
 
     watch_date_time_t date_time = movement_get_local_date_time();
@@ -254,13 +252,13 @@ void blink_receiver_handle_command_date(uint32_t packet, bool log)
         watch_display_text(WATCH_POSITION_TOP_LEFT, "DA");
         watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
         watch_display_text(WATCH_POSITION_BOTTOM, "      ");
-        char outputString[5];
-        snprintf(outputString, 3, "%2d", data.date.day);
-        watch_display_string(outputString, 2);
-        snprintf(outputString, 3, "%02d", data.date.month);
-        watch_display_string(outputString, 8);
-        snprintf(outputString, 5, "%04d", (data.date.year) + 2020);
-        watch_display_string(outputString, 4);
+        char output_string[5];
+        snprintf(output_string, 3, "%2d", data.date.day);
+        watch_display_string(output_string, 2);
+        snprintf(output_string, 3, "%02d", data.date.month);
+        watch_display_string(output_string, 8);
+        snprintf(output_string, 5, "%04d", (data.date.year) + 2020);
+        watch_display_string(output_string, 4);
     }
 }
 
@@ -333,7 +331,7 @@ static void blink_receiver_handle_command_set_led(uint32_t packet) {
  */
 bool blink_receiver_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t frequency, bool log) {
     blink_receiver_packet_data_t data = { .reg = packet };
-    switch(data.header.type) {
+    switch (data.header.type) {
         case BLINK_RECEIVER_HEADER_TIMESET:     
             blink_receiver_handle_command_time(packet, subsecond, frequency, log);
             break;
@@ -382,8 +380,7 @@ static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguou
     // (flips-1)&ambiguous produces the next smaller combination of ambiguous bits
     for (uint32_t flips = ambiguous_bits; flips != 0; flips = (flips - 1) & ambiguous_bits) {
         blink_receiver_packet_data_t candidate = { .reg = packet ^ flips }; //flip a subset of ambiguous bits
-        if (blink_receiver_calculate_checksum(candidate.bytes.byte_1, candidate.bytes.byte_2,
-                                              candidate.bytes.byte_3) == candidate.bytes.checksum) {
+        if (blink_receiver_calculate_checksum(candidate.bytes.byte_1, candidate.bytes.byte_2, candidate.bytes.byte_3) == candidate.bytes.checksum) {
             if (found) return packet; //only one valid recovery allowed
             found = true;
             result = candidate.reg;
@@ -396,7 +393,7 @@ static uint32_t blink_receiver_recover_packet(uint32_t packet, uint32_t ambiguou
  * @brief Validates and processes a received packet.
  */
 bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packet, uint16_t subsecond) {    
-    char outputString[9];
+    char output_string[9];
     bool pass = true;
     blink_receiver_packet_data_t data = { .reg = packet };
 
@@ -413,8 +410,8 @@ bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packe
             valid = true;
         }
     }
-    snprintf(outputString, 9, "%08x", packet);
-    watch_display_string(outputString, 2);
+    snprintf(output_string, 9, "%08x", packet);
+    watch_display_string(output_string, 2);
     if (valid) {
         //correct checksum
         if (data.header.multipacket) {
@@ -429,14 +426,14 @@ bool blink_receiver_process_packet(blink_receiver_state_t *state, uint32_t packe
         } else { 
             //multipacket bit not set: process received packet(s)
             for (uint8_t i = 0; i <= state->current_package && pass; i++) {
-                pass= blink_receiver_execute_packet(state->packets[i], subsecond, state->read_frequency, i == state->current_package);
+                pass = blink_receiver_execute_packet(state->packets[i], subsecond, state->read_frequency, i == state->current_package);
             }
         }
     } else {
         //wrong checksum
         pass = false;
-        snprintf(outputString, 3, "%02x", checksum);
-        watch_display_text(WATCH_POSITION_TOP_LEFT, outputString);
+        snprintf(output_string, 3, "%02x", checksum);
+        watch_display_text(WATCH_POSITION_TOP_LEFT, output_string);
     }
     
     if (pass) {
@@ -710,7 +707,7 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
                 case BLINK_RECEIVER_MODE_WAIT_FOR_START_BIT:     
                     // listening for start bit
                     state->mode = blink_receiver_read_sample(true, state, event.subsecond);
-                    if(state->mode == BLINK_RECEIVER_MODE_RECORD) {
+                    if (state->mode == BLINK_RECEIVER_MODE_RECORD) {
                         watch_display_string("  SAMPLE", 2);
                     }
                     break;   
