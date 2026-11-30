@@ -52,101 +52,44 @@ static int8_t triumph_sound[] = {
     0
 };
 
-#define BR_DEBUG 0
-
-size_t flicker_rx_debug_idx = 0;
-
-// Each data bit is sampled eight times. Start bits are bright.
-// The first packet requests a following packet.
-// Packets: 0xA3D8C0A9, 0x132370D9.
-bool debug_sample_array[] = {
-1, 1, 1, 1, 1, 1, 1, 1, // bright start bit
-
-// 0xA3D8C0A9
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (A)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (3)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (D)
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (8)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (C)
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (0)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (A)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (9)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1,  // 1
-
-0, 0, 0, 0, 0, 0, 0, 0, // stop bit
-1, 1, 1, 1, 1, 1, 1, 1, // bright start bit
-
-// 0x132370D9
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (1)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (3)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (2)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (3)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (7)
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-
-0, 0, 0, 0, 0, 0, 0, 0, // 0 (0)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (D)
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1, // 1
-
-1, 1, 1, 1, 1, 1, 1, 1, // 1 (9)
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-0, 0, 0, 0, 0, 0, 0, 0, // 0
-1, 1, 1, 1, 1, 1, 1, 1  // 1
-};
+// #define BR_DEBUG 1
+// size_t flicker_rx_debug_idx = 0;
+// bool debug_sample_array[] = {
+// 1, 1, 1, 1, 1, 1, 1, 1, //bright start bit
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 0, 0, 0, 0, 0, 0, 0, 0,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 1, 1, 1, 1, 1, 1, 1, 1,
+// 0, 0, 0, 0, 0, 0, 0, 0, //stop bit
+// };
 
 // ---------------------------
 // Transmission 
@@ -162,10 +105,9 @@ uint16_t flicker_rx_read_sensor(void) {
     adc_init();
     adc_enable();
     uint16_t ret = adc_get_analog_value(HAL_GPIO_IRSENSE_pin());
-    if (BR_DEBUG) {
-        ret = debug_sample_array[flicker_rx_debug_idx++ % (sizeof(debug_sample_array) / sizeof(debug_sample_array[0]))]
-            ? 0 : UINT16_MAX;
-    }
+    // if (BR_DEBUG) {
+    //     ret = debug_sample_array[flicker_rx_debug_idx++ % (sizeof(debug_sample_array) / sizeof(debug_sample_array[0]))] ? 0 : UINT16_MAX;
+    // }
     adc_disable();
     HAL_GPIO_IRSENSE_pmuxdis();
     HAL_GPIO_IRSENSE_off();
@@ -313,7 +255,7 @@ static void flicker_rx_handle_command_location(uint32_t packet, bool is_latitude
 /**
  * @brief Sets the LED color from a received RGB command.
  */
-static void flicker_rx_handle_command_set_led(uint32_t packet) {
+static void flicker_rx_handle_command_set_led(uint32_t packet, bool log) {
     flicker_rx_packet_data_t led_packet = { .reg = packet };
     movement_color_t color = {
         .red = led_packet.led.red,
@@ -324,6 +266,19 @@ static void flicker_rx_handle_command_set_led(uint32_t packet) {
     movement_force_led_on(color.red | color.red << 4,
                           color.green | color.green << 4,
                           color.blue | color.blue << 4);
+
+    if (log) {
+        watch_display_text(WATCH_POSITION_TOP_LEFT, "LE");
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+        watch_display_text(WATCH_POSITION_BOTTOM, "      ");
+        char buf[3];
+        snprintf(buf, sizeof(buf), "%2d", led_packet.led.red);   
+        watch_display_string(buf, 4);
+        snprintf(buf, sizeof(buf), "%2d", led_packet.led.green);
+        watch_display_string(buf, 6);
+        snprintf(buf, sizeof(buf), "%2d", led_packet.led.blue);
+        watch_display_string(buf, 8);
+    }
 }
 
 /**
@@ -351,7 +306,7 @@ bool flicker_rx_execute_packet(uint32_t packet, uint16_t subsecond, uint8_t freq
             }
             break;
         case FLICKER_RX_HEADER_SET_LED:
-            flicker_rx_handle_command_set_led(packet);
+            flicker_rx_handle_command_set_led(packet, log);
             break;
         case FLICKER_RX_HEADER_TEST:
             watch_display_text(WATCH_POSITION_TOP_LEFT, "XX"); // test header
@@ -672,7 +627,7 @@ static void flicker_rx_go_to_reading_state(flicker_rx_state_t *state) {
     movement_request_tick_frequency(state->idle_frequency);
     movement_force_led_off();
     watch_clear_display();
-    watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "BLI", "BL");
+    watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "FLI", "FL");
 }
 
 void flicker_rx_face_setup(uint8_t watch_face_index, void ** context_ptr) {
@@ -740,7 +695,7 @@ bool flicker_rx_face_loop(movement_event_t event, void *context) {
                     state->current_package = 0;
                     state->mode = FLICKER_RX_MODE_WAIT_FOR_START_BIT;
                     watch_display_string("  START ", 2);
-                    flicker_rx_debug_idx = 0;
+                    //flicker_rx_debug_idx = 0;
                     movement_request_tick_frequency(state->read_frequency);
                     movement_force_led_off();
                     break;
