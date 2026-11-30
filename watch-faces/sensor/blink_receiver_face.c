@@ -26,6 +26,7 @@
 #include <string.h>
 #include "adc.h"
 #include "blink_receiver_face.h"
+#include "delay.h"
 #include "watch.h"
 #include "filesystem.h"
 #include "watch_utility.h"
@@ -322,7 +323,9 @@ static void blink_receiver_handle_command_set_led(uint32_t packet) {
         .blue = led_packet.led.blue
     };
     movement_set_backlight_color(color);
-    movement_force_led_on();
+    movement_force_led_on(color.red | color.red << 4,
+                          color.green | color.green << 4,
+                          color.blue | color.blue << 4);
 }
 
 /**
@@ -824,6 +827,7 @@ bool blink_receiver_face_loop(movement_event_t event, void *context) {
 
 void blink_receiver_face_resign(void *context) {
     (void) context;
+    movement_request_tick_frequency(1);
 }
 
 //#endif // HAS_IR_SENSOR
