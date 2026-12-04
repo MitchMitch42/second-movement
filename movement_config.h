@@ -36,7 +36,7 @@ const watch_face_t watch_faces[] = {
     workout_face,
     moon_phase_face,
     sunrise_sunset_face,
-    temperature_prediction_face,
+    temperature_estimation_face,
     temperature_logging_face,
     voltage_face,
     
@@ -48,7 +48,7 @@ const watch_face_t watch_faces[] = {
     world_clock_face,
     settings_face,
     set_time_face,
-    blink_receiver_face,
+    flicker_rx_face,
     finetune_face,
     nanosec_face
 };
