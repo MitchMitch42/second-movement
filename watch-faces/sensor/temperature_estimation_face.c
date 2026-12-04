@@ -25,22 +25,24 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include "temperature_prediction_face.h"
+#include "temperature_estimation_face.h"
 
 // Default initial values
-#define TEMPERATURE_PREDICTION_DEFAULT_COEFFICIENT 0.002F //default coefficient
-#define TEMPERATURE_PREDICTION_DEFAULT_BUFFER_SIZE 120 //default buffer size for temperature values
-#define TEMPERATURE_PREDICTION_DEFAULT_AVERAGE_COUNT 60 //default sample count for averaging
+#define TEMPERATURE_ESTIMATION_DEFAULT_COEFFICIENT 0.002F //default coefficient
+#define TEMPERATURE_ESTIMATION_DEFAULT_BUFFER_SIZE 60 //default buffer size for temperature values
+#define TEMPERATURE_ESTIMATION_DEFAULT_AVERAGE_COUNT 45 //default sample count for averaging
 
-// Constants for showing the predicted temperature
-#define TEMPERATURE_PREDICTION_BUFFER_SIZE_MAX 120 //max buffer size for temperature values
-#define TEMPERATURE_PREDICTION_AVERAGING_MAX 99 //max sample count for averaging
+// Constants for showing the estimated temperature
+#define TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX 120 //max buffer size for temperature values
+#define TEMPERATURE_ESTIMATION_AVERAGING_MAX 120 //max sample count for averaging
+#define TEMPERATURE_ESTIMATION_START_DELTA 0.2f //temperature change in Celsius before starting estimation
+#define TEMPERATURE_ESTIMATION_STABLE_SECONDS 60 //required stable seconds before showing LAP
 
 // Constants for coefficient calculation
-#define TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_MINUTES 5 //defines how long the temperature shall be constant to determine that equilibrium has been reached.
-#define TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_TRESHOLD 0.1 //defines the maximum allowed temperature deviation to determine that equilibrium has been reached.
-#define TEMPERATURE_PREDICTION_CALCULATION_IGNORE_START_MINUTES 5 //if you start coefficient calculation, the watch is waiting for IGNORE_START_MINUTES minutes to ensure that the temperature flow is stable
-#define TEMPERATURE_PREDICTION_CALCULATION_END_TEMP_DELTA 2.0 //ignore everything below (end_temp - END_TEMP_DELTA), as the temperature is too close to the end temperature, making the temperature flow become unstable
+#define TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES 5 //defines how long the temperature shall be constant to determine that equilibrium has been reached.
+#define TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_TRESHOLD 0.1 //defines the maximum allowed temperature deviation to determine that equilibrium has been reached.
+#define TEMPERATURE_ESTIMATION_CALCULATION_IGNORE_START_MINUTES 5 //if you start coefficient calculation, the watch is waiting for IGNORE_START_MINUTES minutes to ensure that the temperature flow is stable
+#define TEMPERATURE_ESTIMATION_CALCULATION_AMBIENT_TEMP_DELTA 2.0 //ignore everything below (temp_ambient - AMBIENT_TEMP_DELTA), as the temperature is too close to the ambient temperature, making the temperature flow become unstable
 
 // int debug_index = 0;
 // float debug_data[] = { 29.2, 29.2, 29.2, 29.2, 29.2, 29.2, 29.1, 29.1, 29.1, 29.1, 29.1, 29.1, 29.1, 29.1, 29.1, 29.1, 29.1, 29.0, 29.0, 29.0, 29.0, 29.0, 29.0, 29.0, 29.0, 29.0, 29.0, 28.9, 28.9, 28.9, 28.9, 28.9, 28.9, 28.9, 28.9, 28.9, 28.9, 28.8, 28.8, 28.8, 28.8, 28.8, 28.8, 28.8, 28.8, 28.8, 28.8, 28.7, 28.7, 28.7, 28.7, 28.7, 28.7, 28.7, 28.7, 28.7, 28.7, 28.6, 28.6, 28.6, 28.6, 28.6, 28.6, 28.6, 28.6, 28.6, 28.6, 28.5, 28.5, 28.5, 28.5, 28.5, 28.5, 28.5, 28.5, 28.5, 28.5, 28.4, 28.4, 28.4, 28.4, 28.4, 28.4, 28.3, 28.3, 28.3, 28.3, 28.3, 28.3, 28.3, 28.3, 28.2, 28.2, 28.2, 28.2, 28.2, 28.2, 28.2, 28.2, 28.2, 28.2, 28.1, 28.1, 28.1, 28.1, 28.1, 28.1, 28.1, 28.1, 28.1, 28.1, 28.1, 28.0, 28.0, 28.0, 28.0, 28.0, 28.0, 28.0, 28.0, 28.0, 28.0, 28.0, 28.0, 27.9, 27.9, 27.9, 27.9, 27.9, 27.9, 27.9, 27.9, 27.9, 27.9, 27.9, 27.8, 27.8, 27.8, 27.8, 27.8, 27.8, 27.8, 27.8, 27.8, 27.8, 27.8, 27.8, 27.7, 27.7, 27.7, 27.7, 27.7, 27.7, 27.7, 27.7, 27.7, 27.7, 27.7, 27.6, 27.6, 27.6, 27.6, 27.6, 27.6, 27.6, 27.6, 27.6, 27.6, 27.6, 27.5, 27.5, 27.5, 27.5, 27.5, 27.5, 27.5, 27.5, 27.5, 27.5, 27.5, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.3, 27.3, 27.3, 27.3, 27.3, 27.3, 27.3, 27.2, 27.2, 27.2, 27.2, 27.2, 27.2, 27.2, 27.2, 27.2, 27.2, 27.2, 27.2, 27.2, 27.1, 27.1, 27.1, 27.1, 27.1, 27.1, 27.1, 27.1, 27.1, 27.1, 27.1, 27.1, 27.1, 27.1, 27.0, 27.0, 27.0, 27.0, 27.0, 27.0, 27.0, 27.0, 27.0, 27.0, 27.0, 27.0, 27.0, 27.0, 26.9, 26.9, 26.9, 26.9, 26.9, 26.9, 26.9, 26.9, 26.9, 26.9, 26.9, 26.9, 26.9, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.7, 26.6, 26.6, 26.6, 26.6, 26.6, 26.6, 26.6, 26.6, 26.6, 26.6, 26.6, 26.6, 26.6, 26.6, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.5, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.4, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.3, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.2, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.1, 26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.9, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.8, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.4, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.1, 25.0, 25.1, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.8, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.7, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.6, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.5, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.3, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.2, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.1, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 24.0, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.8, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.6, 23.7, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.6, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.5, 23.4, 23.5, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.4, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.3, 23.2, 23.3, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.2, 23.1, 23.2, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.1, 23.0, 23.1, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 22.9, 23.0, 23.0, 23.0, 22.9, 22.9, 22.9, 22.9, 23.0, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.9, 22.8, 22.9, 22.9, 22.9, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.7, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.7, 22.7, 22.7, 22.8, 22.8, 22.7, 22.7, 22.7, 22.8, 22.7 };
@@ -57,14 +59,14 @@
 
 /// @brief reset a rolling buffer
 /// @param usable_length maximum number of entries the buffer can hold
-static void temperature_prediction_face_init_rolling_buffer(temperature_prediction_rolling_buffer_t *buffer, int usable_length) {
+static void temperature_estimation_face_init_rolling_buffer(temperature_estimation_rolling_buffer_t *buffer, int usable_length) {
     buffer->head_index = -1;
     buffer->length = 0;
     buffer->max = usable_length;
 }
 
 /// @brief add a value to a rolling buffer
-static void temperature_prediction_face_add_to_rolling_buffer(temperature_prediction_rolling_buffer_t *buffer, float value) {
+static void temperature_estimation_face_add_to_rolling_buffer(temperature_estimation_rolling_buffer_t *buffer, float value) {
     buffer->head_index = (buffer->head_index + 1) % buffer->max;
     buffer->length = buffer->length + 1 < buffer->max ? buffer->length + 1 : buffer->max;
     buffer->data[buffer->head_index] = value;
@@ -74,9 +76,9 @@ static void temperature_prediction_face_add_to_rolling_buffer(temperature_predic
 // Calculation of ambient temperature
 // ---------------------------
 
-/// @brief calculate end temperature with a closed-form least squares solution of Newton's law of cooling, performing a linear regression on the linearized exponential temperature curve
-/// and the residual variance of the linearized exponential fit
-static float temperature_prediction_face_calculate_end_temperature(temperature_prediction_rolling_buffer_t *buffer, float coefficient, float *variance_out) {
+/// @brief calculate ambient temperature with a closed-form least squares solution of Newton's law of cooling, 
+//         performing a linear regression on the linearized exponential temperature curve
+static float temperature_estimation_face_calculate_ambient_temperature(temperature_estimation_rolling_buffer_t *buffer, float coefficient) {
     const float alpha = expf(-coefficient); // dt = 1s
     float numerator = 0.0f;
     float denominator = 0.0f;
@@ -92,137 +94,37 @@ static float temperature_prediction_face_calculate_end_temperature(temperature_p
         index = (index + 1) % buffer->length;
     }
 
-    const float end_temp = denominator <= 0.0f ? t0 : (numerator / denominator);
-
-    if (variance_out != NULL) {
-        float ss_res = 0.0f;
-        float count = 0.0f;
-        uint16_t linear_index = (buffer->head_index + 1) % buffer->length;
-        const float t_start = buffer->data[linear_index];
-
-        for (uint16_t i = 0; i < buffer->length; i++) {
-            const float value = buffer->data[linear_index];
-            const float delta = value - end_temp;
-            if (delta > 0.0f) {
-                const float x = (float)i;
-                const float y = logf(delta);
-                const float y_expected = logf(t_start - end_temp) - coefficient * x;
-                const float residual = y - y_expected;
-                ss_res += residual * residual;
-                count += 1.0f;
-            }
-            linear_index = (linear_index + 1) % buffer->length;
-        }
-
-        *variance_out = count > 0.0f ? (ss_res / count) : 0.0f;
-    }
-
-    return end_temp;
+    return denominator <= 0.0f ? t0 : (numerator / denominator);
 }
 
-static float calculate_max_error_rolling_buffer(temperature_prediction_rolling_buffer_t *buffer, float end_temp, float k) {
-    // Falls der Puffer leer ist, gibt es keinen Fehler (0.0)
-    if (buffer == NULL || buffer->length <= 0 || buffer->data == NULL) {
-        return 0.0f;
-    }
-
-    float max_error = 0.0f;
-    int n = buffer->length;
-
-    // Das älteste Element im Ringpuffer finden (entspricht t = 0)
-    // Wenn der Puffer voll ist, liegt es direkt nach dem Head-Index.
-    int oldest_index;
-    if (n < buffer->max) {
-        oldest_index = 0; // Puffer füllt sich noch linear von vorne
-    } else {
-        oldest_index = (buffer->head_index + 1) % buffer->max;
-    }
-
-    // Die Anfangstemperatur (initial_temp) entspricht dem ältesten Wert bei t = 0
-    float initial_temp = buffer->data[oldest_index];
-
-    // Wir gehen chronologisch vom ältesten (t=0) zum neuesten Datenpunkt durch
-    for (int i = 0; i < n; i++) {
-        // Korrekten Index im Ringpuffer berechnen
-        int current_index = (oldest_index + i) % buffer->max;
-        float measured_temp = buffer->data[current_index];
-
-        // Da dt = 1, ist die Zeit t einfach der Schleifenzähler i
-        float t = (float)i; 
-        
-        // Vorhergesagte Temperatur berechnen (jetzt mit der dynamischen initial_temp)
-        float predicted_temp = end_temp + (initial_temp - end_temp) * expf(-k * t);
-        
-        // Absoluten Fehler ermitteln
-        float residual = fabsf(measured_temp - predicted_temp);
-        
-        if (residual > max_error) {
-            max_error = residual;
-        }
-    }
-
-    return max_error;
-}
-
-/// @brief calculate the exponential moving average of the end temperature and the error of the end temperature
-static void temperature_prediction_face_calculate_ema(temperature_prediction_state_t *state) {
-    if (state->buffer.length > 1) {
-        float variance = 0.0f;
-        float end_temperature = temperature_prediction_face_calculate_end_temperature(&state->buffer, state->coefficient, &variance);
-        state->variance = variance;
-        (void)variance;
+/// @brief calculate the exponential moving average of the ambient temperature, and the error of the ambient temperature
+static void temperature_estimation_face_calculate_ema(temperature_estimation_state_t *state) {
+    temperature_estimation_rolling_buffer_t *buffer = &state->buffer;
+    int oldest_index = buffer->length == buffer->max ? (buffer->head_index + 1) % buffer->max : 0;
+    if (buffer->length > 0 && (state->ema != -999 || buffer->length == buffer->max || fabsf(buffer->data[buffer->head_index] - buffer->data[oldest_index]) >= TEMPERATURE_ESTIMATION_START_DELTA)) {
+        // start determining ambient temperature when we collected enough samples for a first estimation
+        float ambient_temperature = temperature_estimation_face_calculate_ambient_temperature(&state->buffer, state->coefficient);
         float alpha = 2.0f / (state->average_count + 1); // Alpha = 2 / (N + 1), where N is the number of periods
-        state->ema = state->ema == -999 ? end_temperature : ((end_temperature * alpha) + (state->ema * (1 - alpha))); //EMA = (Value * Alpha) + (EMA_Before * (1 - Alpha))
-        if (fabs(state->ema - end_temperature) > ((float)state->cap) / 2.0) { //if the difference between the end temperature and the EMA is too big, reset the EMA to the end temperature
-            state->ema = end_temperature;
-        }
-        float error = fabs(state->ema - end_temperature);
-        float alpha2 = 2.0f / (30 + 1); // Alpha = 2 / (N + 1), where N is the number of periods (TODO: currently fixed at 30)
-        state->ema_error = state->ema_error == -999 ? error : ((error * alpha2) + (state->ema_error * (1 - alpha2))); //EMA = (Value * Alpha) + (EMA_Before * (1 - Alpha))       
-
-        temperature_prediction_face_add_to_rolling_buffer(&state->calculated_averages, state->ema);
-        state->variance_max = calculate_max_error_rolling_buffer(&state->buffer, end_temperature, state->coefficient);
+        state->ema = state->ema == -999 ? ambient_temperature : ((ambient_temperature * alpha) + (state->ema * (1 - alpha))); //EMA = (Value * Alpha) + (EMA_Before * (1 - Alpha))        
+        float error = fabs(state->ema - ambient_temperature);
+        alpha = 2.0f / (30 + 1); // Alpha = 2 / (N + 1), where N is the number of periods (TODO: currently fixed at 30)
+        state->ema_error = state->ema_error == -999 ? error : ((error * alpha) + (state->ema_error * (1 - alpha))); //EMA = (Value * Alpha) + (EMA_Before * (1 - Alpha))       
     }
 }
-
-/// @brief little hack: improve the shown ema value by adding an offset
-static float temperature_prediction_face_improve_ema(temperature_prediction_state_t *state) {
-    float m=0;
-    for (int i=state->buffer.head_index, j=0; j < state->buffer.length; j++, i = (i - 1 + state->buffer.length) % state->buffer.length) {
-        if (state->buffer.data[i] != state->buffer.data[state->buffer.head_index]) {
-            m = state->buffer.data[state->buffer.head_index] - state->buffer.data[i];
-            break;
-        }
-    }
-    return m < 0 ? state->ema - state->ema_error : m > 0 ? state->ema + state->ema_error : state->ema;
-}
-
-/// @brief calculate temperature deviation
-static float temperature_correction_face_calculate_error(temperature_prediction_state_t *state) {
-    if (state->calculated_averages.length < 1) {
-        return 0; 
-    }
-    float min = state->calculated_averages.data[0];
-    float max = state->calculated_averages.data[0];
-    for (int i = 1; i < state->calculated_averages.length; i++) {
-        if (state->calculated_averages.data[i] < min) min = state->calculated_averages.data[i]; // Update minimum
-        if (state->calculated_averages.data[i] > max) max = state->calculated_averages.data[i]; // Update maximum
-    }
-    return max - min;
-}    
 
 // ---------------------------
 // Calculation of coefficient
 // ---------------------------
 
 /// @brief calculate heat transfer coefficient of Newtons law of cooling, using all points and performing a linear regression of the transformed logarithmic curve
-static float temperature_prediction_face_calculate_coefficient_with_linear_regression(temperature_prediction_rolling_buffer_t *buffer, int end_temp_cnt, int ignore_start_cnt, float ignore_delta_temp) {
-    //determine end temperature
-    float temp_end = 0;
-    for (int i = buffer->length - end_temp_cnt; i < buffer->length; i++) {
-        temp_end += buffer->data[i];
+/// @return the coefficient, or 0 if the data does not allow a valid one (e.g. too few usable points)
+static float temperature_estimation_face_calculate_coefficient_with_linear_regression(temperature_estimation_rolling_buffer_t *buffer, int ambient_temp_cnt, int ignore_start_cnt, float ignore_delta_temp) {
+    //determine ambient temperature
+    float temp_ambient = 0;
+    for (int i = buffer->length - ambient_temp_cnt; i < buffer->length; i++) {
+        temp_ambient += buffer->data[i];
     }
-    temp_end /= end_temp_cnt;
+    temp_ambient /= ambient_temp_cnt;
 
     //calculate values for linear regression, formula is: -m=(nΣxy-ΣxΣy)/(mΣx²-(Σx)²)
     float sum_x = 0;
@@ -231,11 +133,11 @@ static float temperature_prediction_face_calculate_coefficient_with_linear_regre
     float sum_xy = 0;
     int n = 0; 
     for (int i = ignore_start_cnt; i < buffer->length; i++) {
-        if (fabs(buffer->data[i] - temp_end) <= ignore_delta_temp) {
-            break; //temperature is near end temperature, becoming unstable
+        if (fabsf(buffer->data[i] - temp_ambient) <= ignore_delta_temp) {
+            break; //temperature is near ambient temperature, becoming unstable
         } else {
             float x = (i - ignore_start_cnt) * 60.0; //x = delta time in seconds
-            float y = logf(buffer->data[i] - temp_end); //y = ln(T - Tend)
+            float y = logf(fabsf(buffer->data[i] - temp_ambient)); //y = ln(|T - Tambient|), also valid when heating up
             sum_x += x;
             sum_y += y;
             sum_xx += x * x;
@@ -244,20 +146,22 @@ static float temperature_prediction_face_calculate_coefficient_with_linear_regre
         }
     }
 
-    if (n * sum_xx - sum_x * sum_x == 0) return 0;
-    else return (float)(-((n * sum_xy - sum_x * sum_y) / (n * sum_xx - sum_x * sum_x)));
+    float denominator = n * sum_xx - sum_x * sum_x; // 0 if n < 2
+    if (denominator == 0) return 0;
+    float result = -((n * sum_xy - sum_x * sum_y) / denominator);
+    return result > 0 ? result : 0; // also rejects NaN
 }
 
-/// @brief check if max-min of the last n values of buffer is <= TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_TRESHOLD, with n = TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_MINUTES
-static bool temperature_prediction_face_equilibrium_reached(temperature_prediction_rolling_buffer_t *buffer) {
-    //we know that buffer->length < buffer->max, and also that the buffer has at least TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_MINUTES values
-    float min = buffer->data[buffer->length - TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_MINUTES];
-    float max = buffer->data[buffer->length - TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_MINUTES];
-    for (int i = buffer->length - TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_MINUTES + 1; i < buffer->length; i++) {
+/// @brief check if max-min of the last n values of buffer is <= TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_TRESHOLD, with n = TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES
+static bool temperature_estimation_face_equilibrium_reached(temperature_estimation_rolling_buffer_t *buffer) {
+    //we know that buffer->length < buffer->max, and also that the buffer has at least TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES values
+    float min = buffer->data[buffer->length - TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES];
+    float max = buffer->data[buffer->length - TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES];
+    for (int i = buffer->length - TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES + 1; i < buffer->length; i++) {
         if (buffer->data[i] < min) min = buffer->data[i]; // Update minimum
         if (buffer->data[i] > max) max = buffer->data[i]; // Update maximum
     }
-    return max - min <= TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_TRESHOLD;
+    return max - min <= TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_TRESHOLD;
 }
 
 // ---------------------------
@@ -265,9 +169,9 @@ static bool temperature_prediction_face_equilibrium_reached(temperature_predicti
 // ---------------------------
 
 /// @brief show the coefficient at the bottom line
-static void temperature_prediction_face_display_coefficient(float coeff_f) {
+static void temperature_estimation_face_display_coefficient(float coeff_f) {
     watch_display_text(WATCH_POSITION_BOTTOM, "      ");
-    char buf[8];
+    char buf[7];
     int coeff = (int)(coeff_f * 100000 + 0.5); // 0.0013240584 -> 000132
     sprintf(buf, "%06d", coeff); 
     watch_display_text(WATCH_POSITION_BOTTOM, buf);
@@ -276,19 +180,19 @@ static void temperature_prediction_face_display_coefficient(float coeff_f) {
 /// @brief display a temperature
 /// @param temperature_c temperature in Celsius
 /// @param in_fahrenheit true to display in Fahrenheit, false to display Celsius
-static void temperature_prediction_face_display_temperature(float temperature_c ) {
+static void temperature_estimation_face_display_temperature(float temperature_c ) {
     if (movement_use_imperial_units()) watch_display_float_with_best_effort(temperature_c * 1.8 + 32.0, "#F");
     else watch_display_float_with_best_effort(temperature_c, "#C");
 }
 
 /// @brief update WATCH_POSITION_TOP_RIGHT and WATCH_POSITION_BOTTOM according to state (running / coefficient calculation)
-static void temperature_prediction_face_update_display(temperature_prediction_state_t *state, float temperature) {
+static void temperature_estimation_face_update_display(temperature_estimation_state_t *state, float temperature) {
     char buf[8];
 
-    if (state->mode == temperature_prediction_coefficient) {         
+    if (state->mode == temperature_estimation_coefficient) {         
         //WATCH_POSITION_BOTTOM
         if (state->show_real_temperature) {
-            temperature_prediction_face_display_temperature(temperature == -999 ? movement_get_temperature() : temperature);
+            temperature_estimation_face_display_temperature(temperature == -999 ? movement_get_temperature() : temperature);
         } else {
             watch_display_text(WATCH_POSITION_BOTTOM, "COEFF ");    
         }
@@ -296,31 +200,21 @@ static void temperature_prediction_face_update_display(temperature_prediction_st
         //WATCH_POSITION_TOP_RIGHT   
         sprintf(buf, "%2d", state->buffer.length);   
         watch_display_text(WATCH_POSITION_TOP_RIGHT, buf);
-    } else if (state->mode == temperature_prediction_running) {
+    } else if (state->mode == temperature_estimation_running) {
         //WATCH_POSITION_BOTTOM
         if (temperature != -999) {
-            temperature_prediction_face_display_temperature(temperature);
+            temperature_estimation_face_display_temperature(temperature);
         } else if (state->show_real_temperature || state->ema == -999) {
-            temperature_prediction_face_display_temperature(movement_get_temperature());
+            temperature_estimation_face_display_temperature(movement_get_temperature());
         } else {
-            temperature_prediction_face_display_temperature(state->ema);
+            temperature_estimation_face_display_temperature(state->ema);
         }
 
         //WATCH_POSITION_TOP_RIGHT   
         if (state->show_real_temperature) {
             watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
         } else {   
-            float error = 0;
-            if (state->error_mode == 1) { //ema
-                error = state->ema_error == -999 ? 0 : (state->ema_error * 10.0);            
-            } else if (state->error_mode == 2) { //variance
-                error = state->variance == -999 ? 0 : state->variance * 1000.0;   
-            } else if (state->error_mode == 3) { //variance max
-                error = state->variance_max == -999 ? 0 : state->variance_max * 100.0;   
-            } else if (state->error_mode == 4) { //minmax
-                error = temperature_correction_face_calculate_error(state) * 10.0;          
-            }
-
+            float error = state->ema_error == -999 ? 0 : (state->ema_error * 10.0);            
             if (error > 99) {
                 sprintf(buf, "99");   
             } else {
@@ -333,21 +227,13 @@ static void temperature_prediction_face_update_display(temperature_prediction_st
 }
 
 /// @brief update WATCH_POSITION_TOP_LEFT according to state (running+temp / running+calc / coefficient calculation)
-static void temperature_prediction_face_update_display_top_left(temperature_prediction_state_t *state) {
-    if (state->mode == temperature_prediction_coefficient) {
+static void temperature_estimation_face_update_display_top_left(temperature_estimation_state_t *state) {
+    if (state->mode == temperature_estimation_coefficient) {
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "COE", "CO");
     } else if (state->show_real_temperature) {
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "TEM", "TE");
-    } else if (state->apply_hack) {
-        watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "HAC", "HC");
     } else {
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "EST", "ET");
-    }
-
-    if(state->mode != temperature_prediction_coefficient) {
-        char buf[8];
-        sprintf(buf, "%1d", state->error_mode);   
-        watch_display_string(buf, 1);
     }
 }
 
@@ -359,45 +245,41 @@ static void temperature_prediction_face_update_display_top_left(temperature_pred
 /// @param state face state containing settings values
 /// @param subsecond current subsecond value used for blink timing
 /// @return false if invalid setting state
-static bool temperature_prediction_face_display_settings(temperature_prediction_state_t *state, uint8_t subsecond) {
-    char buf[8];
+static bool temperature_estimation_face_display_settings(temperature_estimation_state_t *state, uint8_t subsecond) {
     watch_display_text_with_fallback(WATCH_POSITION_BOTTOM, "      ", "      ");
     watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
 
     if (state->settings_state == 0) { //buffer size
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "BUF", "BU");
-        sprintf(buf, "%6d", state->buffer_size);
-        if (subsecond % 2 || state->quick_ticks_running) watch_display_text(WATCH_POSITION_BOTTOM, buf);
-        else watch_display_text(WATCH_POSITION_BOTTOM, "      ");
-    } 
-    else if (state->settings_state == 1) { //average count
+        if (subsecond % 2 || state->quick_ticks_running) {
+            char buf[7];
+            sprintf(buf, "%6d", state->buffer_size);
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
+        }
+    } else if (state->settings_state == 1) { //average count
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "AVG", "AV");
-        sprintf(buf, "%6d", state->average_count);
-        if (subsecond % 2 || state->quick_ticks_running) watch_display_text(WATCH_POSITION_BOTTOM, buf);
-        else watch_display_text(WATCH_POSITION_BOTTOM, "      ");
-    } 
-    else if(state->settings_state == 2) { //cap
-        watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "CAP", "CA");
-        sprintf(buf, "%6d", state->cap);
-        if (subsecond % 2 || state->quick_ticks_running) watch_display_text(WATCH_POSITION_BOTTOM, buf);
-        else watch_display_text(WATCH_POSITION_BOTTOM, "      ");
-    }
-    else if (state->settings_state == 3) { //units
+        if (subsecond % 2 || state->quick_ticks_running) {
+            char buf[7];
+            sprintf(buf, "%6d", state->average_count);
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
+        }
+    } else if (state->settings_state == 2) { //units
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "UNI", "UN");
-        if (subsecond % 2 || state->quick_ticks_running) 
+        if (subsecond % 2 || state->quick_ticks_running) {
             watch_display_text(WATCH_POSITION_SECONDS, movement_use_imperial_units() ? "#F" : "#C");
-    } 
-    else if (state->settings_state >= 4 && state->settings_state <= 9) { //coefficient
+        }
+    } else if (state->settings_state >= 3 && state->settings_state <= 8) { //coefficient
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "COE", "CO");
-        temperature_prediction_face_display_coefficient(state->coefficient);
-        if (subsecond % 2 && !state->quick_ticks_running) 
-            watch_display_string(" ", state->settings_state);
-    } 
-    else if (state->settings_state == 10) { //start coefficient calculation
+        temperature_estimation_face_display_coefficient(state->coefficient);
+        if (subsecond % 2 && !state->quick_ticks_running) {
+            watch_display_string(" ", state->settings_state + 1);
+        }
+    } else if (state->settings_state == 9) { //start coefficient calculation
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "COE", "CO");
         watch_display_text(WATCH_POSITION_BOTTOM, "CALC  ");
-        if (subsecond % 2 || state->quick_ticks_running) 
+        if (subsecond % 2 || state->quick_ticks_running) {
             watch_display_text(WATCH_POSITION_SECONDS, state->start_coefficient_calculation ? " y" : " n");
+        }
     } else {
         return false; 
     }
@@ -407,31 +289,21 @@ static bool temperature_prediction_face_display_settings(temperature_prediction_
 /// @brief increase the active setting value
 /// @param state face state containing the selected setting
 /// @param forward true to increment, false to decrement
-static void temperature_prediction_face_advance_settings(temperature_prediction_state_t *state) {
-    int coeff;
-    int step;
-    
+static void temperature_estimation_face_advance_settings(temperature_estimation_state_t *state) {
     if (state->settings_state == 0) { //buffer size
-        state->buffer_size = state->buffer_size + 1 > TEMPERATURE_PREDICTION_BUFFER_SIZE_MAX ? 2 : state->buffer_size + 1;
-    } 
-    else if (state->settings_state == 1) { //average count
-        state->average_count = state->average_count + 1 > TEMPERATURE_PREDICTION_AVERAGING_MAX ? 1 : state->average_count + 1;
-    } 
-    else if (state->settings_state == 2) { //cap
-        state->cap = state->cap + 1 > 30 ? 0 : state->cap + 1;
-    }
-    else if (state->settings_state == 3) { //units
+        state->buffer_size = state->buffer_size + 1 > TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX ? 2 : state->buffer_size + 1;
+    } else if (state->settings_state == 1) { //average count
+        state->average_count = state->average_count + 1 > TEMPERATURE_ESTIMATION_AVERAGING_MAX ? 1 : state->average_count + 1;
+    } else if (state->settings_state == 2) { //units
         movement_set_use_imperial_units(!movement_use_imperial_units());
-    } 
-    else if (state->settings_state >= 4 && state->settings_state <= 9) { //coefficient
+    } else if (state->settings_state >= 3 && state->settings_state <= 8) { //coefficient
         //set coefficient, increasing or decreasing one digit at a time, with wrap-around
-        coeff = (int)(state->coefficient * 100000 + 0.5); // 0.0013240584 -> 000132
-        step = 1;
-        for (int i = 0; i < 9 - state->settings_state; i++) step *= 10;
+        int coeff = (int)(state->coefficient * 100000 + 0.5); // 0.0013240584 -> 000132
+        int step = 1;
+        for (int i = 0; i < 8 - state->settings_state; i++) step *= 10;
         coeff += ((coeff / step) % 10 == 9 ? -9 * step : step);
         state->coefficient = ((float)coeff) / 100000;
-    } 
-    else if (state->settings_state == 10) { //start coefficient calculation
+    } else if (state->settings_state == 9) { //start coefficient calculation
         state->start_coefficient_calculation = !state->start_coefficient_calculation;
     }
 }
@@ -441,132 +313,169 @@ static void temperature_prediction_face_advance_settings(temperature_prediction_
 // ---------------------------
 
 /// @brief (re)start temperature logging or coefficient calculation
-static void temperature_prediction_face_start_logging(temperature_prediction_state_t *state, bool coefficient_calculation) {
+static void temperature_estimation_face_start_logging(temperature_estimation_state_t *state, bool coefficient_calculation) {
+    watch_clear_indicator(WATCH_INDICATOR_LAP);
+    state->stable_seconds = -1;
     if (coefficient_calculation) {
-        temperature_prediction_face_init_rolling_buffer(&state->buffer, TEMPERATURE_PREDICTION_BUFFER_SIZE_MAX);
+        temperature_estimation_face_init_rolling_buffer(&state->buffer, TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX);
         state->show_real_temperature = false;
-        state->mode = temperature_prediction_coefficient;
+        state->mode = temperature_estimation_coefficient;
     } else {
-        temperature_prediction_face_init_rolling_buffer(&state->buffer, state->buffer_size);
-        temperature_prediction_face_init_rolling_buffer(&state->calculated_averages, 60);
+        temperature_estimation_face_init_rolling_buffer(&state->buffer, state->buffer_size);
         state->ema = -999;
         state->ema_error = -999;
-        state->variance = -999;
-        state->variance_max = -999;
-        state->mode = temperature_prediction_running;
+        state->mode = temperature_estimation_running;
     }
-    temperature_prediction_face_update_display_top_left(state);
-    temperature_prediction_face_update_display(state, -999); 
+    temperature_estimation_face_update_display_top_left(state);
+    temperature_estimation_face_update_display(state, -999); 
 }
 
 // ---------------------------
 // Standard watch face methods
 // ---------------------------
 
-void temperature_prediction_face_setup(uint8_t watch_face_index, void ** context_ptr) {
+void temperature_estimation_face_setup(uint8_t watch_face_index, void ** context_ptr) {
     (void) watch_face_index;
 
     if (*context_ptr == NULL) {
-        *context_ptr = malloc(sizeof(temperature_prediction_state_t));
-        memset(*context_ptr, 0, sizeof(temperature_prediction_state_t));
+        *context_ptr = malloc(sizeof(temperature_estimation_state_t));
+        memset(*context_ptr, 0, sizeof(temperature_estimation_state_t));
 
-        temperature_prediction_state_t *state = (temperature_prediction_state_t *)*context_ptr;       
-        state->buffer.data = malloc(TEMPERATURE_PREDICTION_BUFFER_SIZE_MAX * sizeof(float));
-        state->calculated_averages.data = malloc(60 * sizeof(float));
+        temperature_estimation_state_t *state = (temperature_estimation_state_t *)*context_ptr;       
+        state->buffer.data = malloc(TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX * sizeof(float));
         
-        state->coefficient = TEMPERATURE_PREDICTION_DEFAULT_COEFFICIENT;
-        state->buffer_size = TEMPERATURE_PREDICTION_DEFAULT_BUFFER_SIZE;
-        state->average_count = TEMPERATURE_PREDICTION_DEFAULT_AVERAGE_COUNT;
-        state->cap = 30;
+        state->coefficient = TEMPERATURE_ESTIMATION_DEFAULT_COEFFICIENT;
+        state->buffer_size = TEMPERATURE_ESTIMATION_DEFAULT_BUFFER_SIZE;
+        state->average_count = TEMPERATURE_ESTIMATION_DEFAULT_AVERAGE_COUNT;
         state->show_real_temperature = true;
-        state->apply_hack = false;
-        state->error_mode = 1;
     }
 }
 
-void temperature_prediction_face_activate(void *context) {
+void temperature_estimation_face_activate(void *context) {
     movement_request_tick_frequency(1);
 }
 
-bool temperature_prediction_face_loop(movement_event_t event, void *context) {
-    temperature_prediction_state_t *state = (temperature_prediction_state_t *)context;
+bool temperature_estimation_face_loop(movement_event_t event, void *context) {
+    temperature_estimation_state_t *state = (temperature_estimation_state_t *)context;
 
     switch (event.event_type) {
         case EVENT_ACTIVATE: 
-            temperature_prediction_face_start_logging(state, false);
+            temperature_estimation_face_start_logging(state, false);
+            break;
+        case EVENT_TICK:
+            switch (state->mode) {
+                case temperature_estimation_waiting:
+                    break;
+                case temperature_estimation_setting: 
+                    if (state->quick_ticks_running) {
+                        temperature_estimation_face_advance_settings(state);
+                    }
+                    temperature_estimation_face_display_settings(state, event.subsecond);
+                    break;
+                case temperature_estimation_running:
+                    if(watch_rtc_get_date_time().unit.second % 2) watch_clear_indicator(WATCH_INDICATOR_SIGNAL);
+                    else watch_set_indicator(WATCH_INDICATOR_SIGNAL);       
+
+                    temperature_estimation_face_add_to_rolling_buffer(&state->buffer, movement_get_temperature()); 
+                    temperature_estimation_face_calculate_ema(state);
+                    temperature_estimation_face_update_display(state, state->show_real_temperature || state->ema == -999 ? state->buffer.data[state->buffer.head_index] : state->ema);
+                    
+                    if (state->ema_error != -999 && state->ema_error < 0.35f) { //stable estimate
+                        // show LAP once after the stable interval
+                        if (state->stable_seconds <= TEMPERATURE_ESTIMATION_STABLE_SECONDS) state->stable_seconds++;
+                        if (state->stable_seconds == TEMPERATURE_ESTIMATION_STABLE_SECONDS) watch_set_indicator(WATCH_INDICATOR_LAP);
+                    } else {
+                        state->stable_seconds = -1;
+                        watch_clear_indicator(WATCH_INDICATOR_LAP);
+                    }
+                    break;
+                case temperature_estimation_coefficient:
+                        if(watch_rtc_get_date_time().unit.second % 2) watch_set_indicator(WATCH_INDICATOR_SIGNAL);
+                        else watch_clear_indicator(WATCH_INDICATOR_SIGNAL);              
+                        float temperature= movement_get_temperature();
+
+                        if (watch_rtc_get_date_time().unit.second == 0) { //once a minute
+                            temperature_estimation_face_add_to_rolling_buffer(&state->buffer, temperature);
+                            if (state->buffer.length == state->buffer.max) { //buffer full
+                                state->mode = temperature_estimation_waiting;
+                                watch_display_text_with_fallback(WATCH_POSITION_BOTTOM, "FULL  ", " FULL ");
+                                break;
+                            } else if (state->buffer.length >= TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES) { //only after n minutes
+                                if (temperature_estimation_face_equilibrium_reached(&state->buffer)) { //temperature is stable: stop calculation
+                                    state->mode = temperature_estimation_waiting;
+                                    float new_coefficient = temperature_estimation_face_calculate_coefficient_with_linear_regression(&state->buffer, TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES, TEMPERATURE_ESTIMATION_CALCULATION_IGNORE_START_MINUTES, TEMPERATURE_ESTIMATION_CALCULATION_AMBIENT_TEMP_DELTA);
+                                    //coefficient shall only have 1 integer place and 5 decimal places, otherwise we can not properly show it
+                                    new_coefficient = fminf(roundf(new_coefficient * 100000.0f) / 100000.0f, 9.99999f);
+                                    if (new_coefficient > 0) {
+                                        state->coefficient = new_coefficient;
+                                        temperature_estimation_face_display_coefficient(state->coefficient);
+                                    } else { //calculation failed: keep the old coefficient
+                                        watch_display_text_with_fallback(WATCH_POSITION_BOTTOM, "FAIL  ", " FAIL ");
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                        temperature_estimation_face_update_display(state, temperature);
+                    break;
+            }
+            break;
+        case EVENT_LIGHT_BUTTON_UP:
+            if (state->mode != temperature_estimation_setting) {
+                movement_illuminate_led();
+            }
             break;
         case EVENT_LIGHT_BUTTON_DOWN:
-            switch (state->mode) {
-                case temperature_prediction_running:
-                    state->error_mode++;
-                    if (state->error_mode > 4) {
-                        state->error_mode = 1;
-                    }
-                    temperature_prediction_face_update_display_top_left(state);
-                case temperature_prediction_coefficient:              
-                case temperature_prediction_waiting:
-                    movement_illuminate_led();
-                    break;
-                case temperature_prediction_setting: // flip through settings
-                    state->settings_state++;
-                    if (!temperature_prediction_face_display_settings(state, event.subsecond)) { //last setting
-                        movement_request_tick_frequency(1);
-                        temperature_prediction_face_start_logging(state, state->start_coefficient_calculation);
-                    }
-                    break;
+            if (state->mode == temperature_estimation_setting) { // flip through settings
+                state->settings_state++;
+                if (!temperature_estimation_face_display_settings(state, event.subsecond)) { //last setting
+                    movement_request_tick_frequency(1);
+                    temperature_estimation_face_start_logging(state, state->start_coefficient_calculation);
+                }
             }
             break;
         case EVENT_LIGHT_LONG_PRESS:
             switch (state->mode) {
-                case temperature_prediction_coefficient:    
-                    break; //no settings in coefficient, as exiting settings starts temperature_prediction_running
-                case temperature_prediction_waiting: //fallthrough
-                case temperature_prediction_running: //enter settings
-                    state->mode = temperature_prediction_setting;
+                case temperature_estimation_coefficient:    
+                    break; //no settings in coefficient, as exiting settings starts temperature_estimation_running
+                case temperature_estimation_waiting: //fallthrough
+                case temperature_estimation_running: //enter settings
+                    state->mode = temperature_estimation_setting;
+                    watch_clear_indicator(WATCH_INDICATOR_LAP);
                     state->settings_state = 0;
                     state->start_coefficient_calculation = false;
                     state->quick_ticks_running = false;
                     movement_request_tick_frequency(4); // we need to blink in settings
-                    temperature_prediction_face_display_settings(state, event.subsecond);
+                    temperature_estimation_face_display_settings(state, event.subsecond);
                     break;
-                case temperature_prediction_setting: //exit settings
+                case temperature_estimation_setting: //exit settings
                     movement_request_tick_frequency(1);
-                    temperature_prediction_face_start_logging(state, state->start_coefficient_calculation);
+                    temperature_estimation_face_start_logging(state, state->start_coefficient_calculation);
                     break;
             }
             break;
         case EVENT_ALARM_BUTTON_UP: 
             switch (state->mode) {
-                case temperature_prediction_waiting: // start logging
-                    temperature_prediction_face_start_logging(state, false);
+                case temperature_estimation_waiting: // start logging
+                    temperature_estimation_face_start_logging(state, false);
                     break;
-                case temperature_prediction_coefficient: //toggle "show real temp" 
+                case temperature_estimation_coefficient: //toggle "show real temp" 
                     state->show_real_temperature = !state->show_real_temperature;
                     break;
-                case temperature_prediction_running: //toggle "show real temp" 
-                    if(state->show_real_temperature) {
-                        state->show_real_temperature = false;
-                        state->apply_hack = false;
-                    } else if (state->apply_hack) {
-                        state->apply_hack = false;
-                        state->show_real_temperature = true;
-                    } else {
-                        state->apply_hack = true;
-                        state->show_real_temperature = false;
-                    }
-                    
-                    temperature_prediction_face_update_display_top_left(state);
-                    temperature_prediction_face_update_display(state, -999);
+                case temperature_estimation_running: //toggle "show real temp" 
+                    state->show_real_temperature = !state->show_real_temperature;       
+                    temperature_estimation_face_update_display_top_left(state);
+                    temperature_estimation_face_update_display(state, -999);
                     break;
-                case temperature_prediction_setting: 
+                case temperature_estimation_setting: 
                     break;
             }
             break;
         case EVENT_ALARM_BUTTON_DOWN: 
             switch (state->mode) {
-                case temperature_prediction_setting: // advance settings
-                    temperature_prediction_face_advance_settings(state); 
-                    temperature_prediction_face_display_settings(state, event.subsecond);
+                case temperature_estimation_setting: // advance settings
+                    temperature_estimation_face_advance_settings(state); 
+                    temperature_estimation_face_display_settings(state, event.subsecond);
                     break;
                 default:
                     break;
@@ -574,74 +483,24 @@ bool temperature_prediction_face_loop(movement_event_t event, void *context) {
             break;
         case EVENT_ALARM_LONG_PRESS:
             switch (state->mode) {
-                case temperature_prediction_coefficient: // stop logging
-                    temperature_prediction_face_start_logging(state, false);
+                case temperature_estimation_coefficient: // stop logging
+                    temperature_estimation_face_start_logging(state, false);
                     break;
-                case temperature_prediction_setting: // quick settings
+                case temperature_estimation_setting: // quick settings
                     state->quick_ticks_running = true;
                     movement_request_tick_frequency(8);
                     break;
-                case temperature_prediction_running: // restart logging (clear buffer)
-                    temperature_prediction_face_start_logging(state, false);
+                case temperature_estimation_running: // restart logging (clear buffer)
+                    temperature_estimation_face_start_logging(state, false);
                     break;
-                case temperature_prediction_waiting: 
+                case temperature_estimation_waiting: 
                     break;
             }
             break;
         case EVENT_ALARM_LONG_UP:
-            if (state->mode == temperature_prediction_setting && state->quick_ticks_running ) {
+            if (state->mode == temperature_estimation_setting && state->quick_ticks_running ) {
                 state->quick_ticks_running = false;
                 movement_request_tick_frequency(4); // we need to blink in settings
-            }
-            break;
-        case EVENT_TICK:
-            switch (state->mode) {
-                case temperature_prediction_waiting:
-                    break;
-                case temperature_prediction_running:
-                    if(watch_rtc_get_date_time().unit.second % 2) watch_clear_indicator(WATCH_INDICATOR_SIGNAL);
-                    else watch_set_indicator(WATCH_INDICATOR_SIGNAL);       
-
-                    temperature_prediction_face_add_to_rolling_buffer(&state->buffer, movement_get_temperature()); 
-                    temperature_prediction_face_calculate_ema(state);
-                    float temp_to_show = state->apply_hack ? temperature_prediction_face_improve_ema(state) : state->ema;
-                    temperature_prediction_face_update_display(state, state->show_real_temperature || state->ema == -999 ? state->buffer.data[state->buffer.head_index] : temp_to_show);
-                    break;
-                case temperature_prediction_setting: 
-                    if (state->quick_ticks_running) {
-                        temperature_prediction_face_advance_settings(state);
-                    }
-                    temperature_prediction_face_display_settings(state, event.subsecond);
-                    break;
-                case temperature_prediction_coefficient:
-                        if(watch_rtc_get_date_time().unit.second % 2) watch_set_indicator(WATCH_INDICATOR_SIGNAL);
-                        else watch_clear_indicator(WATCH_INDICATOR_SIGNAL);              
-                        float temperature= movement_get_temperature();
-
-                        if (watch_rtc_get_date_time().unit.second == 0) { //once a minute
-                            temperature_prediction_face_add_to_rolling_buffer(&state->buffer, temperature);
-                            if (state->buffer.length == state->buffer.max) { //buffer full
-                                state->mode = temperature_prediction_waiting;
-                                watch_display_text_with_fallback(WATCH_POSITION_BOTTOM, "FULL  ", " FULL ");
-                                break;
-                            } else if (state->buffer.length >= TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_MINUTES) { //only after n minutes
-                                if (temperature_prediction_face_equilibrium_reached(&state->buffer)) { //temperature is stable: stop calculation
-                                    state->coefficient = temperature_prediction_face_calculate_coefficient_with_linear_regression(&state->buffer, TEMPERATURE_PREDICTION_CALCULATION_EQUILIBRIUM_MINUTES, TEMPERATURE_PREDICTION_CALCULATION_IGNORE_START_MINUTES, TEMPERATURE_PREDICTION_CALCULATION_END_TEMP_DELTA);
-                                    //coefficient must be positive and shall only have 1 integer place and 5 decimal places, otherwise we can not properly show it 
-                                    state->coefficient = roundf(state->coefficient * 100000.0f) / 100000.0f;
-                                    if (state->coefficient < 0) {
-                                        state->coefficient = 0;
-                                    } else if (state->coefficient > 9.99999) {
-                                        state->coefficient = 9.99999;
-                                    }
-                                    state->mode = temperature_prediction_waiting;
-                                    temperature_prediction_face_display_coefficient(state->coefficient);
-                                    break;
-                                }
-                            }
-                        }
-                        temperature_prediction_face_update_display(state, temperature);
-                    break;
             }
             break;
         case EVENT_TIMEOUT:
@@ -654,7 +513,7 @@ bool temperature_prediction_face_loop(movement_event_t event, void *context) {
     return true;
 }
 
-void temperature_prediction_face_resign(void *context) {
+void temperature_estimation_face_resign(void *context) {
     (void) context;
 
     // handle any cleanup before your watch face goes off-screen.
