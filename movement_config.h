@@ -38,6 +38,7 @@ const watch_face_t watch_faces[] = {
     moon_phase_face,
     sunrise_sunset_face,
     sun_moon_compass_face,
+    tide_face,
     temperature_logging_face,
     voltage_face,
     
