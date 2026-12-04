@@ -65,9 +65,7 @@ SRCS += \
   ./watch-faces/complication/sun_moon_compass_face.c \
   ./watch-faces/sensor/blink_receiver_face.c \
   ./watch-faces/complication/tamagotchi_face.c \
-  ./watch-faces/sensor/temperature_prediction_face.c \
   ./watch-faces/demo/easteregg_face.c \
   ./watch-faces/complication/workout_face.c \
-  ./watch-faces/demo/easteregg_face.c \
   ./watch-faces/sensor/temperature_estimation_face.c \
 # New watch faces go above this line.
