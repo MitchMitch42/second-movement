@@ -52,6 +52,14 @@ static int8_t triumph_sound[] = {
     0
 };
 
+// Two-tone recovery sound (CRC recovered via ambiguous bits)
+static int8_t recovery_sound[] = {
+    BUZZER_NOTE_D5, 5,
+    BUZZER_NOTE_REST, 1,
+    BUZZER_NOTE_F5, 5,
+    0
+};
+
 // #define BR_DEBUG 1
 // size_t flicker_rx_debug_idx = 0;
 // bool debug_sample_array[] = {
@@ -350,6 +358,7 @@ static uint32_t flicker_rx_recover_packet(uint32_t packet, uint32_t ambiguous_bi
 bool flicker_rx_process_packet(flicker_rx_state_t *state, uint32_t packet, uint16_t subsecond) {
     char output_string[9];
     bool pass = true;
+    bool was_recovered = false;
     flicker_rx_packet_data_t data = { .reg = packet };
 
     uint8_t checksum = flicker_rx_calculate_checksum(data.bytes.byte_1, data.bytes.byte_2, data.bytes.byte_3);
@@ -363,6 +372,7 @@ bool flicker_rx_process_packet(flicker_rx_state_t *state, uint32_t packet, uint1
             state->packets[state->current_package] = packet;
             data.reg = packet;
             valid = true;
+            was_recovered = true;
         }
     }
     snprintf(output_string, 9, "%08x", packet);
@@ -392,7 +402,11 @@ bool flicker_rx_process_packet(flicker_rx_state_t *state, uint32_t packet, uint1
     }
     
     if (pass) {
-        movement_play_sequence(triumph_sound, BUZZER_PRIORITY_ALARM);
+        if (was_recovered) {
+            movement_play_sequence(recovery_sound, BUZZER_PRIORITY_ALARM);
+        } else {
+            movement_play_sequence(triumph_sound, BUZZER_PRIORITY_ALARM);
+        }
     } else {
         movement_play_sequence(fail_sound, BUZZER_PRIORITY_ALARM);
     }
