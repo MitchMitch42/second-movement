@@ -156,9 +156,11 @@ void flicker_rx_handle_command_time(uint32_t packet, uint16_t subsecond, uint8_t
         //arrives exactly when a "new" second starts, so the timestamp of the packet is known by the millisecond (hich is 0).
         //We stop the watch for a few ms (up to 999ms), until the watch is synchronized to the packet.
         uint16_t ms = (uint16_t)((((double)subsecond * 1000.0) / (double)frequency) + 0.5);
-        watch_rtc_enable(false);
-        delay_ms(ms); // delay clock
-        watch_rtc_enable(true);
+        if (ms > 0) {
+            watch_rtc_enable(false);
+            delay_ms(ms); // delay clock
+            watch_rtc_enable(true);
+        }
     }
 
     watch_date_time_t date_time = movement_get_local_date_time();
