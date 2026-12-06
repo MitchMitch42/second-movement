@@ -42,6 +42,7 @@ const watch_face_t watch_faces[] = {
     temperature_logging_face,
     voltage_face,
     
+    virtual_pet_face,
     easteregg_face,
     endless_runner_face,
     simon_face,
@@ -63,8 +64,8 @@ const watch_face_t watch_faces[] = {
  * Some folks also like to use this to hide the preferences and time set faces from the normal rotation.
  * If you don't want any faces to be excluded, set this to 0 and a long Mode press will have no effect.
  */
-#define MOVEMENT_SECONDARY_FACE_INDEX (MOVEMENT_NUM_FACES - 18)
-#define MOVEMENT_TERTIARY_FACE_INDEX (MOVEMENT_NUM_FACES - 10)
+#define MOVEMENT_SECONDARY_FACE_INDEX (MOVEMENT_NUM_FACES - 19)
+#define MOVEMENT_TERTIARY_FACE_INDEX (MOVEMENT_NUM_FACES - 11)
 #define MOVEMENT_QUATERNARY_FACE_INDEX (MOVEMENT_NUM_FACES - 6)
 
 /* Custom hourly chime tune. Check movement_custom_signal_tunes.h for options. */
